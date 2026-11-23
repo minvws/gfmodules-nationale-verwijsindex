@@ -136,8 +136,10 @@ class BundleService:
 
             case _:
                 return BundleEntry(
-                    response=EntryResponse.make_forbidden_response(
-                        msg=f"Bundle.entry.{index}.request.method {request.method} not supported"
+                    response=EntryResponse.make_error_response(
+                        msg=f"Bundle.entry.{index}.request.method {request.method} not supported",
+                        status="405",
+                        code="not-supported",
                     )
                 )
 

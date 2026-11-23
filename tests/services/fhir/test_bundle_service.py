@@ -235,6 +235,7 @@ class TestRequiredScope:
         service: LocalizationListServiceSpy,
         url: str,
     ) -> None:
+        # Mirrors the standalone List query route, which rejects invalid params with 422 for any scope.
         result = process(bundle_service, make_entry("GET", url), [AuthorizationScope.READ])
 
         assert result.response is not None
@@ -310,7 +311,7 @@ class TestRequiredScope:
         result = process(bundle_service, make_entry("PUT", ID_URL), ALL_SCOPES)
 
         assert result.response is not None
-        assert result.response.status == "403"
+        assert result.response.status == "405"
         assert result.response.outcome is not None
         assert "not supported" in str(result.response.outcome.model_dump())
         assert service.calls == []

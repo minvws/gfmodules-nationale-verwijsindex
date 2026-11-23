@@ -113,13 +113,15 @@ def test_delete_by_missing_id_maps_not_found_to_404(bundle_service: BundleServic
     assert result.response.status == "404"
 
 
-def test_unsupported_method_returns_forbidden(bundle_service: BundleService) -> None:
+def test_unsupported_method_returns_method_not_allowed(bundle_service: BundleService) -> None:
     entry = _entry("PUT", "List")
 
     result = _process(bundle_service, entry, index=0)
 
     assert result.response is not None
-    assert result.response.status == "403"
+    assert result.response.status == "405"
+    assert result.response.outcome is not None
+    assert result.response.outcome.issue[0].code == "not-supported"
 
 
 @pytest.mark.parametrize(
