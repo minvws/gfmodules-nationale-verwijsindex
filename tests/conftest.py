@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from app.config import ConfigDatabase
 from app.db.db import Database
 from app.db.models.key_info import KeyInfoEntity
-from app.db.models.organization import OrganizationEntity
+from app.db.models.organization import OrganizationEntity, ura_external_id
 from app.db.models.referral import ReferralEntity
 from app.db.repository.key_info_repository import KeyInfoRepository
 from app.db.repository.referral_repository import ReferralRepository
@@ -59,7 +59,7 @@ type OrganizationFor = Callable[[str], OrganizationEntity]
 def register_organizations(database: Database) -> None:
     with database.get_db_session() as session:
         for ura in REGISTERED_URAS:
-            session.add(OrganizationEntity(id=uuid4(), external_id=ura))
+            session.add(OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura)))
         session.commit()
 
 
@@ -160,7 +160,7 @@ def organization_for() -> OrganizationFor:
 
     def get(ura_number: str) -> OrganizationEntity:
         if ura_number not in organizations:
-            organizations[ura_number] = OrganizationEntity(id=uuid4(), external_id=ura_number)
+            organizations[ura_number] = OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura_number))
         return organizations[ura_number]
 
     return get

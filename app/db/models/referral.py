@@ -34,4 +34,4 @@ class ReferralEntity(Base):
 
     @property
     def ura_number(self) -> str:
-        return self.organization.external_id
+        return self.organization.ura_number
