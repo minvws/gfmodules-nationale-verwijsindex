@@ -7,6 +7,15 @@ from sqlalchemy.types import Uuid
 
 from app.db.models.base import Base
 
+URA_PREFIX = "ura:"
+
+
+def ura_external_id(ura_number: str) -> str:
+    """
+    The external_id the nvi-beheer-api stores for an organization with the URA number.
+    """
+    return f"{URA_PREFIX}{ura_number}"
+
 
 class OrganizationEntity(Base):
     """
@@ -19,3 +28,10 @@ class OrganizationEntity(Base):
     id: Mapped[UUID] = mapped_column("id", Uuid, primary_key=True)
     external_id: Mapped[str] = mapped_column("external_id", String)
     deleted_at: Mapped[datetime | None] = mapped_column("deleted_at", TIMESTAMP)
+
+    @property
+    def ura_number(self) -> str:
+        """
+        The external_id is always a URA number prefixed with its type (ura:<URA>).
+        """
+        return self.external_id.removeprefix(URA_PREFIX)
