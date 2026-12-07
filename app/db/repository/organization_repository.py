@@ -25,5 +25,7 @@ class OrganizationRepository(RepositoryBase):
         Locks the organization row (FOR SHARE) until the transaction ends, so it cannot be deleted while a referral is
         being linked to it.
         """
-        stmt = select(OrganizationEntity).where(_active_with(ura_number)).with_for_update(read=True)
+        stmt = select(OrganizationEntity).where(
+            _active_with(ura_number)
+        )  # .with_for_update(read=True) # Temporary disabled
         return self.db_session.execute(stmt).scalars().first()
