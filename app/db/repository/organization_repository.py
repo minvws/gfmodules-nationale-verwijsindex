@@ -21,9 +21,6 @@ def active_organization_id(ura_number: str) -> ScalarSelect[UUID]:
 @repository(OrganizationEntity)
 class OrganizationRepository(RepositoryBase):
     def find_active(self, ura_number: str) -> OrganizationEntity | None:
-        """
-        Locks the organization row (FOR SHARE) until the transaction ends, so it cannot be deleted while a referral is
-        being linked to it.
-        """
-        stmt = select(OrganizationEntity).where(_active_with(ura_number)).with_for_update(read=True)
+        """Find the active organization using only SELECT privileges on admin tables."""
+        stmt = select(OrganizationEntity).where(_active_with(ura_number))
         return self.db_session.execute(stmt).scalars().first()
