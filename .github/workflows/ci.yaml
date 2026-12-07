@@ -162,7 +162,7 @@ jobs:
   image_build_scan_push:
     name: Build, scan, and push Docker image
     runs-on: ubuntu-24.04
-    needs: [ build, lint, type-check, safety-check, spelling-check, test, detect_modified_files ]
+    needs: [ build, lint, type-check, spelling-check, test, detect_modified_files ]
     # Only run this job on main branch, version tags, or if image-related files have changed
     if: |
       github.ref == 'refs/heads/main' ||
