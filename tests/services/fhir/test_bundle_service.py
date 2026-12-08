@@ -3,7 +3,9 @@ from typing import Any, Literal
 from uuid import uuid4
 
 import pytest
+from gfmodules.logging.testing import assert_event_emitted, capture_records
 
+from app.logging.events import Log
 from app.models.auth.context import AuthContext, AuthenticationClaims
 from app.models.auth.data import AuthorizationScope
 from app.models.fhir.bundle import BundleEntry, EntryRequest
@@ -452,24 +454,47 @@ class TestDeleteErrorMapping:
         assert "internal detail" not in message
 
 
+class TestEntrySuccessMessage:
+    @pytest.mark.parametrize(
+        ("url", "scope", "expected_message"),
+        [
+            (QUERY_URL, AuthorizationScope.LOCALIZE, "Localized successfully"),
+            (SOURCE_QUERY_URL, AuthorizationScope.READ, "Search has been performed successfully"),
+        ],
+    )
+    def test_search_entry_reports_what_was_searched(
+        self,
+        bundle_service: BundleService,
+        url: str,
+        scope: AuthorizationScope,
+        expected_message: str,
+    ) -> None:
+        result = process(bundle_service, make_entry("GET", url), [scope])
+
+        assert result.response is not None
+        assert result.response.status == "200"
+        assert result.response.outcome is not None
+        assert result.response.outcome.issue[0].details is not None
+        assert result.response.outcome.issue[0].details.text == expected_message
+
+
 def _event_ids(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.event_id for r in caplog.records if hasattr(r, "event_id")]
 
 
 class TestEntryFailureLogging:
-    def test_unexpected_error_is_logged_with_its_traceback(
+    def test_unexpected_error_is_logged_as_an_unhandled_exception(
         self,
         bundle_service: BundleService,
         service: LocalizationListServiceSpy,
-        caplog: pytest.LogCaptureFixture,
     ) -> None:
         service.delete_error = RuntimeError("boom")
 
-        with caplog.at_level(logging.INFO):
+        with capture_records() as records:
             process(bundle_service, make_entry("DELETE", ID_URL), [AuthorizationScope.DELETE])
 
-        (unexpected,) = [r for r in caplog.records if r.exc_info is not None]
-        assert unexpected.levelno == logging.ERROR
+        entry = assert_event_emitted(records, Log.SYS_UNHANDLED_EXCEPTION, exception_type="RuntimeError")
+        assert [e.record for e in records if e.record.exc_info is not None] == [entry.record]
 
     def test_expected_error_is_logged_without_a_traceback(
         self,
@@ -511,7 +536,7 @@ class TestEntryFailureLogging:
         with caplog.at_level(logging.INFO):
             process(bundle_service, make_entry("GET", own_query_url), [AuthorizationScope.READ])
 
-        assert _event_ids(caplog) == []
+        assert _event_ids(caplog) == [Log.INVALID_REQUEST.event_id]
 
     def test_failed_delete_by_query_is_not_a_localization_failure(
         self,
@@ -524,7 +549,7 @@ class TestEntryFailureLogging:
         with caplog.at_level(logging.INFO):
             process(bundle_service, make_entry("DELETE", QUERY_URL), [AuthorizationScope.DELETE])
 
-        assert _event_ids(caplog) == []
+        assert _event_ids(caplog) == [Log.INVALID_REQUEST.event_id]
 
 
 class TestSourceMatch:

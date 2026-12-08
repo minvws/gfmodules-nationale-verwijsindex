@@ -44,18 +44,6 @@ class EntryResponse(FhirBaseModel):
     outcome: OperationOutcome | None = None
 
     @classmethod
-    def make_validation_response(
-        cls,
-        msg: str | None = None,
-        code: Literal["required", "structure", "invalid"] = "required",
-    ) -> Self:
-        message = msg if msg else "Structural data is invalid or missing required properties"
-        return cls(
-            status="422",
-            outcome=OperationOutcome.make_error_outcome(code=code, msg=message),
-        )
-
-    @classmethod
     def make_forbidden_response(cls, msg: str | None = None) -> Self:
         message = msg if msg else "URA number not allowed to perform requested operation"
         return cls(
@@ -67,10 +55,8 @@ class EntryResponse(FhirBaseModel):
         )
 
     @classmethod
-    def make_good_response(cls, msg: str | None = None, status: str = "200") -> Self:
-        message = msg if msg else "Resource has been modified successfully"
-
-        return cls(status=status, outcome=OperationOutcome.make_good_outcome(msg=message))
+    def make_good_response(cls, msg: str, status: str = "200") -> Self:
+        return cls(status=status, outcome=OperationOutcome.make_good_outcome(msg=msg))
 
     @classmethod
     def make_error_response(cls, msg: str, status: str, code: str) -> Self:
