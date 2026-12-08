@@ -228,3 +228,20 @@ def test_from_header_should_ignore_unknown_scopes_alongside_a_known_one(
     actual = AuthHeaders.from_request(mock_request)
 
     assert actual.scope == expected
+
+
+@pytest.mark.parametrize("sub", ["ura:{ura}", "{ura}"])
+def test_deserialize_accepts_a_typed_or_bare_ura(header_data: dict[str, Any], ura_number: UraNumber, sub: str) -> None:
+    actual = AuthHeaders.model_validate({**header_data, "x-gf-sub": sub.format(ura=ura_number.value)})
+
+    assert actual.ura == ura_number.value
+
+
+def test_deserialize_pads_a_typed_ura() -> None:
+    assert AuthHeaders.validate_ura_number("ura:123") == "00000123"
+
+
+@pytest.mark.parametrize("sub", ["oin:00000099000000001000", "kvk:12345678", "abc:12345678", "ura:abc", "ura:"])
+def test_deserialize_rejects_other_types_and_invalid_uras(header_data: dict[str, Any], sub: str) -> None:
+    with pytest.raises(ValueError, match="Invalid URA Number in header"):
+        AuthHeaders.model_validate({**header_data, "x-gf-sub": sub})

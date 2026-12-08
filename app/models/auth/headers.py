@@ -9,6 +9,8 @@ from app.models.ura import UraNumber
 
 logger = logging.getLogger(__name__)
 
+URA_TYPE = "ura"
+
 
 class AuthHeaders(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
@@ -25,8 +27,14 @@ class AuthHeaders(BaseModel):
     @field_validator("ura", mode="before")
     @classmethod
     def validate_ura_number(cls, data: str) -> str:
+        # The represented organization is an external id (ura:<URA>) or, from older tokens, a bare URA number
+        identifier = data
+        if isinstance(data, str) and ":" in data:
+            identifier_type, _, identifier = data.partition(":")
+            if identifier_type != URA_TYPE:
+                raise ValueError(f"Invalid URA Number in header: {data}")
         try:
-            ura_number = UraNumber(data)
+            ura_number = UraNumber(identifier)
         except ValueError as e:
             raise ValueError(f"Invalid URA Number in header: {data}") from e
 
