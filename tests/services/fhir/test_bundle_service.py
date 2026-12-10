@@ -8,7 +8,8 @@ from gfmodules.logging.testing import assert_event_emitted, capture_records
 from app.logging.events import Log
 from app.models.auth.context import AuthContext, AuthenticationClaims
 from app.models.auth.data import AuthorizationScope
-from app.models.fhir.bundle import BundleEntry, EntryRequest
+from app.models.fhir.bundle import BundleEntry, EntryRequest, EntryRequestDto
+from app.models.fhir.resources.localization_list.request import LocalizationListSearchParams
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.models.ura import UraNumber
 from app.services.exceptions import NotFoundError, PseudonymError, UnauthorizedUraError
@@ -118,6 +119,15 @@ def process(
     )
 
 
+def test_get_query_validation_needs_only_the_resolved_url() -> None:
+    query = BundleService._validated_query("GET", EntryRequestDto.from_url("List"))
+
+    assert isinstance(query, LocalizationListSearchParams)
+    assert query.empty()
+    assert query.count is None
+    assert query.offset == 0
+
+
 class TestRequiredScope:
     @pytest.mark.parametrize(
         ("method", "url", "required"),
@@ -127,6 +137,8 @@ class TestRequiredScope:
             ("GET", QUERY_URL, AuthorizationScope.LOCALIZE),
             ("DELETE", ID_URL, AuthorizationScope.DELETE),
             ("DELETE", QUERY_URL, AuthorizationScope.DELETE),
+            ("DELETE", "List", AuthorizationScope.DELETE),
+            ("DELETE", "List?source:identifier=", AuthorizationScope.DELETE),
         ],
     )
     def test_denies_entry_without_required_scope(
@@ -181,6 +193,18 @@ class TestRequiredScope:
     @pytest.mark.parametrize(
         ("url", "required"),
         [
+            ("List", AuthorizationScope.READ),
+            ("/List", AuthorizationScope.READ),
+            ("List?", AuthorizationScope.READ),
+            ("/List?", AuthorizationScope.READ),
+            ("List?unsupported=", AuthorizationScope.READ),
+            ("List?_count=", AuthorizationScope.READ),
+            ("List?_offset=", AuthorizationScope.READ),
+            ("List?unsupported", AuthorizationScope.READ),
+            ("List?_count", AuthorizationScope.READ),
+            ("List?_offset", AuthorizationScope.READ),
+            ("List?source:identifier=", AuthorizationScope.READ),
+            ("List?subject:identifier=", AuthorizationScope.READ),
             (QUERY_URL, AuthorizationScope.LOCALIZE),
             (SOURCE_QUERY_URL, AuthorizationScope.READ),
             (f"{QUERY_URL}&source:identifier={TEST_SOURCE_ID}", AuthorizationScope.READ),
@@ -201,16 +225,27 @@ class TestRequiredScope:
         denied = process(bundle_service, make_entry("GET", url), [s for s in ALL_SCOPES if s != required])
 
         assert allowed.response is not None
+        assert allowed.response.status == "200"
         assert denied.response is not None
         assert denied.response.status == "403"
         assert service.calls == []
 
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List?unsupported=1",
+            "List?_count=many",
+            "List?_count=0",
+            "List?_offset=-1",
+        ],
+    )
     def test_unparseable_search_params_require_the_stricter_scope(
         self,
         bundle_service: BundleService,
         service: LocalizationListServiceSpy,
+        url: str,
     ) -> None:
-        result = process(bundle_service, make_entry("GET", "List?unsupported=1"), [AuthorizationScope.READ])
+        result = process(bundle_service, make_entry("GET", url), [AuthorizationScope.READ])
 
         assert result.response is not None
         assert result.response.status == "403"
@@ -234,9 +269,11 @@ class TestRequiredScope:
     ) -> None:
         entries: list[tuple[HttpMethod, str]] = [
             ("POST", "List"),
+            ("GET", "List"),
             ("GET", ID_URL),
             ("GET", QUERY_URL),
             ("DELETE", ID_URL),
+            ("DELETE", "List"),
         ]
         for method, url in entries:
             result = process(bundle_service, make_entry(method, url), [])
@@ -244,6 +281,33 @@ class TestRequiredScope:
             assert result.response is not None
             assert result.response.status == "403"
 
+        assert service.calls == []
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List",
+            "/List",
+            "List?",
+            "/List?",
+            "List?source:identifier=",
+            "List?subject:identifier=",
+            "List?source:identifier",
+            "List?_count=",
+            "List?_offset=",
+            "List?unsupported=",
+        ],
+    )
+    def test_delete_without_parameters_preserves_validation_response(
+        self,
+        bundle_service: BundleService,
+        service: LocalizationListServiceSpy,
+        url: str,
+    ) -> None:
+        result = process(bundle_service, make_entry("DELETE", url), [AuthorizationScope.DELETE])
+
+        assert result.response is not None
+        assert result.response.status == "422"
         assert service.calls == []
 
     def test_unsupported_method_stays_unsupported(
@@ -298,6 +362,9 @@ class TestManagingRequest:
             ("POST", "List", AuthorizationScope.CREATE),
             ("DELETE", QUERY_URL, AuthorizationScope.DELETE),
             ("DELETE", ID_URL, AuthorizationScope.DELETE),
+            ("DELETE", "List", AuthorizationScope.DELETE),
+            ("DELETE", "List?source:identifier=", AuthorizationScope.DELETE),
+            ("DELETE", "List?subject:identifier=", AuthorizationScope.DELETE),
         ],
     )
     def test_denies_managing_entry_without_source_id(
