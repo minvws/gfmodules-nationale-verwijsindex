@@ -4,8 +4,6 @@
         "status": "generated",
         "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\"><p>Nationale Verwijsindex FHIR API (FHIR 4.0.1). Ondersteunt de List resource (create, read, search-type, delete en conditional delete) en Bundle verwerking via POST /fhir.</p></div>"
     },
-    "url": "http://nvi.example.nl/fhir/metadata",
-    "version": "2.0.0",
     "name": "NVICapabilityStatement",
     "title": "Nationale Verwijsindex FHIR API",
     "status": "active",
@@ -17,8 +15,7 @@
         "name": "gfmodules-national-referral-index"
     },
     "implementation": {
-        "description": "Nationale Verwijsindex FHIR API",
-        "url": "https://nvi.example.nl/fhir"
+        "description": "Nationale Verwijsindex FHIR API"
     },
     "fhirVersion": "4.0.1",
     "format": [
@@ -28,7 +25,7 @@
     "rest": [
         {
             "mode": "server",
-            "documentation": "Alle endpoints vereisen een geauthenticeerde organisatie. Registreren en verwijderen (POST/DELETE) vereist daarnaast een bron (x-gf-source-id); alleen registraties van de eigen URA en bron kunnen worden verwijderd.",
+            "documentation": "Alle endpoints vereisen een geauthenticeerde organisatie. Registreren en verwijderen (POST/DELETE) vereist daarnaast een bron; alleen registraties van de eigen URA en bron kunnen worden verwijderd.",
             "security": {
                 "cors": true,
                 "service": [
@@ -42,7 +39,7 @@
                         ]
                     }
                 ],
-                "description": "OAuth 2.0 met Verifiable Credentials voor organisatie authenticatie, gevalideerd door de NVI gateway. mTLS vereist voor transport security. Benodigde scopes: nvi:create, nvi:read, nvi:delete en nvi:localize."
+                "description": "OAuth 2.0 met Verifiable Credentials voor organisatie authenticatie. mTLS vereist voor transport security. Benodigde scopes: nvi:create, nvi:read, nvi:delete en nvi:localize."
             },
             "resource": [
                 {

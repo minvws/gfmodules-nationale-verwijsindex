@@ -1,7 +1,7 @@
 import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.dependencies import get_bundle_service, get_capability_statement
 from app.models.auth.context import AuthContext
@@ -12,6 +12,7 @@ from app.models.response import FHIRJSONResponse
 from app.routers.dependencies import get_auth_context
 from app.services.exceptions import InvalidModelError
 from app.services.fhir.bundle import BundleService
+from app.utils.load_capability_statement import with_urls
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["FHIR"], prefix="/fhir")
@@ -54,7 +55,8 @@ def register(
     },
 )
 def metadata(
+    request: Request,
     capability_statement: Annotated[dict[str, Any], Depends(get_capability_statement)],
 ) -> FHIRJSONResponse:
     """Return the FHIR CapabilityStatement for this server."""
-    return FHIRJSONResponse(content=capability_statement)
+    return FHIRJSONResponse(content=with_urls(capability_statement, str(request.url)))

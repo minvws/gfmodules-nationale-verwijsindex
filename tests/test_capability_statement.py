@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -8,7 +10,7 @@ from app.models.fhir.resources.localization_list.request import (
     DEVICE_IDENTIFIER_PARAM,
     SUBJECT_IDENTIFIER_PARAM,
 )
-from app.utils.load_capability_statement import load_capability_statement
+from app.utils.load_capability_statement import load_capability_statement, with_urls
 
 
 @pytest.fixture
@@ -56,3 +58,34 @@ def test_security_mentions_all_scopes(rest: dict[str, Any]) -> None:
     description = rest["security"]["description"]
     for scope in AuthorizationScope:
         assert scope.value in description
+
+
+def test_version_comes_from_version_file(tmp_path: Path) -> None:
+    version_file = tmp_path / "version.json"
+    version_file.write_text(json.dumps({"version": "1.2.3", "git_ref": "abc123"}))
+
+    statement = load_capability_statement(version_file)
+
+    assert statement["version"] == "1.2.3"
+    assert statement["software"]["version"] == "1.2.3"
+
+
+@pytest.mark.parametrize("content", [None, "not json", "[]", "{}", '{"version": ""}'])
+def test_no_version_without_usable_version_file(tmp_path: Path, content: str | None) -> None:
+    version_file = tmp_path / "version.json"
+    if content is not None:
+        version_file.write_text(content)
+
+    statement = load_capability_statement(version_file)
+
+    assert "version" not in statement
+    assert "version" not in statement["software"]
+
+
+def test_with_urls_leaves_the_loaded_statement_alone(statement: dict[str, Any]) -> None:
+    result = with_urls(statement, "https://nvi.example.nl/fhir/metadata?_format=json")
+
+    assert result["url"] == "https://nvi.example.nl/fhir/metadata"
+    assert result["implementation"]["url"] == "https://nvi.example.nl/fhir"
+    assert "url" not in statement
+    assert "url" not in statement["implementation"]

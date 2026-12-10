@@ -246,3 +246,14 @@ class TestInvalidEntryLogging:
         assert response.json()["entry"][0]["response"]["status"] == "400"
         assert len(records.for_event(Log.REFERRAL_REGISTRATION_FAILED)) == 1
         assert records.for_event(Log.INVALID_REQUEST) == []
+
+
+class TestMetadata:
+    def test_urls_follow_the_request(self, client: TestClient) -> None:
+        response = client.get("/fhir/metadata?_format=json")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["url"] == "http://testserver/fhir/metadata"
+        assert body["implementation"]["url"] == "http://testserver/fhir"
+        assert body["implementation"]["description"]
