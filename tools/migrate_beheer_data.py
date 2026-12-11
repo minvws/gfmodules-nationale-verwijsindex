@@ -54,6 +54,18 @@ def copy_table(source: psycopg.Connection, target: psycopg.Connection, table: st
             dst.write(block)
 
 
+def prefix_external_ids(conn: psycopg.Connection) -> None:
+    """
+    Same update as sql/029-admin-external-ids.sql: that migration runs before this copy, so the copied rows still
+    carry bare identifiers.
+    """
+    conn.execute("UPDATE admin.organizations SET external_id = 'ura:' || external_id WHERE position(':' IN external_id) = 0")
+    conn.execute(
+        "UPDATE admin.certificates SET organization_identifier = 'oin:' || organization_identifier "
+        "WHERE organization_identifier IS NOT NULL AND position(':' IN organization_identifier) = 0"
+    )
+
+
 def main() -> int:
     target_dsn = os.environ.get("DSN")
     source_dsn = os.environ.get("SOURCE_DSN")
@@ -100,6 +112,7 @@ def copy(target_dsn: str, source_dsn: str) -> None:
             "SELECT setval(pg_get_serial_sequence('admin.scopes', 'id'), coalesce(max(id), 0) + 1, false) "
             "FROM admin.scopes"
         )
+        prefix_external_ids(target)
         target.execute("INSERT INTO migrations (name, checksum) VALUES (%s, %s)", (MARKER, "-"))
 
     print("Beheer data copied")
