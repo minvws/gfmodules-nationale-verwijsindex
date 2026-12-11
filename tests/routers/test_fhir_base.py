@@ -8,6 +8,9 @@ from gfmodules.logging.testing import assert_event_emitted, capture_records
 
 from app.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
 from app.logging.events import Log
+from app.models.auth.data import AuthorizationScope
+from app.models.pseudonym import EncryptedPseudonym
+from app.models.ura import UraNumber
 from app.services.key_info import KeyInfoService
 from app.services.referral_service import ReferralService
 from tests.conftest import TEST_PSEUDONYM_TOKEN, make_list_resource
@@ -24,6 +27,21 @@ def client(
 ) -> TestClient:
     key_info_service.add_one("nvi-label", "AES_CBC")
     return make_test_client(referral_service, crypto_client, key_info_service, make_auth_context())
+
+
+@pytest.fixture
+def read_client(
+    referral_service: ReferralService,
+    crypto_client: CryptoServiceApiClientMock,
+    key_info_service: KeyInfoService,
+) -> TestClient:
+    key_info_service.add_one("nvi-label", "AES_CBC")
+    return make_test_client(
+        referral_service,
+        crypto_client,
+        key_info_service,
+        make_auth_context(scopes=[AuthorizationScope.READ], source_id=None),
+    )
 
 
 def _bundle(*entries: dict[str, Any]) -> dict[str, Any]:
@@ -99,6 +117,261 @@ class TestRegisterBundle:
         entry = response.json()["entry"][0]
         assert entry["response"]["status"] == "200"
         assert entry["resource"]["resourceType"] == "Bundle"
+
+    @pytest.mark.parametrize(
+        ("url", "self_url"),
+        [
+            ("List", "List?_count=50&_offset=0"),
+            ("/List", "/List?_count=50&_offset=0"),
+            ("List?", "List?_count=50&_offset=0"),
+            ("/List?", "/List?_count=50&_offset=0"),
+        ],
+    )
+    def test_processes_a_get_query_entry_without_parameters(
+        self,
+        read_client: TestClient,
+        referral_service: ReferralService,
+        key_info_service: KeyInfoService,
+        url: str,
+        self_url: str,
+    ) -> None:
+        key_id = key_info_service.get_many()[0].id
+        own_referrals = [
+            referral_service.add_one(
+                encrypted_pseudonym=EncryptedPseudonym(encrypted_data="own-pseudonym", iv="iv"),
+                ura_number=UraNumber(TEST_URA),
+                source=source,
+                key_id=key_id,
+            )[0]
+            for source in (TEST_SOURCE_ID, "SRC-002")
+        ]
+        referral_service.add_one(
+            encrypted_pseudonym=EncryptedPseudonym(encrypted_data="other-pseudonym", iv="iv"),
+            ura_number=UraNumber("00000002"),
+            source=TEST_SOURCE_ID,
+            key_id=key_id,
+        )
+
+        response = read_client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "GET", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        entry = response.json()["entry"][0]
+        assert entry["response"]["status"] == "200"
+        result = entry["resource"]
+        assert result["resourceType"] == "Bundle"
+        assert result["type"] == "searchset"
+        assert result["total"] == 2
+        assert len(result["entry"]) == 2
+        assert {item["resource"]["id"] for item in result["entry"]} == {str(r.id) for r in own_referrals}
+        assert result["link"] == [{"relation": "self", "url": self_url}]
+
+    @pytest.mark.parametrize("url", ["List", "/List", "List?", "/List?"])
+    def test_returns_empty_searchset_for_get_without_parameters(self, read_client: TestClient, url: str) -> None:
+        response = read_client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "GET", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        entry = response.json()["entry"][0]
+        assert entry["response"]["status"] == "200"
+        assert entry["resource"]["total"] == 0
+        assert entry["resource"]["entry"] == []
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List?unsupported=",
+            "List?_count=",
+            "List?_offset=",
+            "List?unsupported",
+            "List?_count",
+            "List?_offset",
+            "List?source:identifier=",
+            "List?subject:identifier=",
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("scopes", "status"),
+        [
+            ([AuthorizationScope.READ], "200"),
+            ([AuthorizationScope.LOCALIZE], "403"),
+            ([AuthorizationScope.READ, AuthorizationScope.LOCALIZE], "200"),
+        ],
+    )
+    def test_ignores_empty_get_parameters(
+        self,
+        referral_service: ReferralService,
+        crypto_client: CryptoServiceApiClientMock,
+        key_info_service: KeyInfoService,
+        url: str,
+        scopes: list[AuthorizationScope],
+        status: str,
+    ) -> None:
+        client = make_test_client(
+            referral_service,
+            crypto_client,
+            key_info_service,
+            make_auth_context(scopes=scopes, source_id=None),
+        )
+
+        response = client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "GET", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        entry = response.json()["entry"][0]
+        assert entry["response"]["status"] == status
+        if status == "200":
+            assert entry["resource"]["type"] == "searchset"
+            assert entry["resource"]["total"] == 0
+            assert entry["resource"]["entry"] == []
+        else:
+            assert "resource" not in entry
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List?source:identifier=SRC-001",
+            "List?source:identifier=SRC-001&subject:identifier=",
+        ],
+    )
+    def test_delete_query_stays_within_the_callers_ura_and_source(
+        self,
+        referral_service: ReferralService,
+        crypto_client: CryptoServiceApiClientMock,
+        key_info_service: KeyInfoService,
+        url: str,
+    ) -> None:
+        key_info_service.add_one("nvi-label", "AES_CBC")
+        client = make_test_client(
+            referral_service,
+            crypto_client,
+            key_info_service,
+            make_auth_context(scopes=[AuthorizationScope.DELETE]),
+        )
+        key_id = key_info_service.get_many()[0].id
+        protected_ids = set()
+        for pseudonym, ura, source in (
+            ("own-1", TEST_URA, TEST_SOURCE_ID),
+            ("own-2", TEST_URA, TEST_SOURCE_ID),
+            ("other-source", TEST_URA, "SRC-002"),
+            ("other-ura", "00000002", TEST_SOURCE_ID),
+        ):
+            referral, _ = referral_service.add_one(
+                encrypted_pseudonym=EncryptedPseudonym(encrypted_data=pseudonym, iv="iv"),
+                ura_number=UraNumber(ura),
+                source=source,
+                key_id=key_id,
+            )
+            if ura != TEST_URA or source != TEST_SOURCE_ID:
+                protected_ids.add(str(referral.id))
+
+        response = client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "DELETE", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["entry"][0]["response"]["status"] == "200"
+        assert {str(referral.id) for referral in referral_service.get_many()} == protected_ids
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List",
+            "/List",
+            "List?",
+            "/List?",
+            "List?source:identifier=",
+            "List?subject:identifier=",
+            "List?source:identifier",
+            "List?_count=",
+            "List?_offset=",
+            "List?unsupported=",
+        ],
+    )
+    def test_delete_without_parameters_is_rejected_without_changing_records(
+        self, client: TestClient, referral_service: ReferralService, url: str
+    ) -> None:
+        created = client.post("/fhir", json=_bundle(_post_entry()), headers=FHIR_JSON)
+        assert created.json()["entry"][0]["response"]["status"] == "201"
+        resource_id = created.json()["entry"][0]["resource"]["id"]
+
+        response = client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "DELETE", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["entry"][0]["response"]["status"] == "422"
+        assert {str(referral.id) for referral in referral_service.get_many()} == {resource_id}
+
+    @pytest.mark.parametrize(
+        ("scopes", "source_id"),
+        [
+            ([AuthorizationScope.READ], TEST_SOURCE_ID),
+            ([AuthorizationScope.DELETE], None),
+        ],
+    )
+    def test_queryless_delete_requires_delete_scope_and_authenticated_source(
+        self,
+        client: TestClient,
+        referral_service: ReferralService,
+        crypto_client: CryptoServiceApiClientMock,
+        key_info_service: KeyInfoService,
+        scopes: list[AuthorizationScope],
+        source_id: str | None,
+    ) -> None:
+        created = client.post("/fhir", json=_bundle(_post_entry()), headers=FHIR_JSON)
+        assert created.json()["entry"][0]["response"]["status"] == "201"
+        resource_id = created.json()["entry"][0]["resource"]["id"]
+        restricted_client = make_test_client(
+            referral_service,
+            crypto_client,
+            key_info_service,
+            make_auth_context(scopes=scopes, source_id=source_id),
+        )
+
+        response = restricted_client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "DELETE", "url": "List"}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        assert response.json()["entry"][0]["response"]["status"] == "403"
+        assert {str(referral.id) for referral in referral_service.get_many()} == {resource_id}
+
+    @pytest.mark.parametrize(
+        ("url", "status", "code"),
+        [
+            ("List", "422", "invalid"),
+            ("List?source:identifier=SRC-001", "404", "not-found"),
+        ],
+    )
+    def test_delete_query_response_when_nothing_matches(
+        self, client: TestClient, url: str, status: str, code: str
+    ) -> None:
+        response = client.post(
+            "/fhir",
+            json=_bundle({"request": {"method": "DELETE", "url": url}}),
+            headers=FHIR_JSON,
+        )
+
+        assert response.status_code == 200
+        entry = response.json()["entry"][0]
+        assert entry["response"]["status"] == status
+        assert entry["response"]["outcome"]["issue"][0]["code"] == code
 
     @pytest.mark.usefixtures("rejecting_exchange")
     @pytest.mark.parametrize(

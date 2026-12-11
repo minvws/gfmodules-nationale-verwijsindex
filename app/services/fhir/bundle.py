@@ -188,8 +188,11 @@ class BundleService:
         if method not in ("GET", "DELETE") or resolved_url.id is not None:
             return None
         model = LocalizationListSearchParams if method == "GET" else LocalizationListParams
+        params = resolved_url.params
+        if method == "GET" and params is None:
+            params = {}
         try:
-            return model.model_validate(resolved_url.params)
+            return model.model_validate(params)
         except ValidationError as e:
             return e
 
