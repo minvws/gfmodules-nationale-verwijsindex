@@ -8,8 +8,7 @@ from gfmodules.logging.testing import assert_event_emitted, capture_records
 from app.logging.events import Log
 from app.models.auth.context import AuthContext, AuthenticationClaims
 from app.models.auth.data import AuthorizationScope
-from app.models.fhir.bundle import BundleEntry, EntryRequest, EntryRequestDto
-from app.models.fhir.resources.localization_list.request import LocalizationListSearchParams
+from app.models.fhir.bundle import BundleEntry, EntryRequest
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.models.ura import UraNumber
 from app.services.exceptions import NotFoundError, PseudonymError, UnauthorizedUraError
@@ -119,15 +118,6 @@ def process(
     )
 
 
-def test_get_query_validation_needs_only_the_resolved_url() -> None:
-    query = BundleService._validated_query("GET", EntryRequestDto.from_url("List"))
-
-    assert isinstance(query, LocalizationListSearchParams)
-    assert query.empty()
-    assert query.count is None
-    assert query.offset == 0
-
-
 class TestRequiredScope:
     @pytest.mark.parametrize(
         ("method", "url", "required"),
@@ -179,7 +169,7 @@ class TestRequiredScope:
 
         assert service.calls == [expected_call]
 
-    def test_read_scope_does_not_grant_search(
+    def test_read_scope_does_not_grant_localization(
         self,
         bundle_service: BundleService,
         service: LocalizationListServiceSpy,
@@ -239,7 +229,7 @@ class TestRequiredScope:
             "List?_offset=-1",
         ],
     )
-    def test_unparseable_search_params_require_the_stricter_scope(
+    def test_invalid_search_params_are_rejected_before_authorization(
         self,
         bundle_service: BundleService,
         service: LocalizationListServiceSpy,
@@ -248,7 +238,9 @@ class TestRequiredScope:
         result = process(bundle_service, make_entry("GET", url), [AuthorizationScope.READ])
 
         assert result.response is not None
-        assert result.response.status == "403"
+        assert result.response.status == "422"
+        assert result.response.outcome is not None
+        assert result.response.outcome.issue[0].code == "invalid"
         assert service.calls == []
 
     def test_localize_scope_does_not_grant_read_by_id(

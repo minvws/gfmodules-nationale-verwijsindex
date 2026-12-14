@@ -21,15 +21,15 @@ from app.models.fhir.resources.localization_list.request import (
     COUNT_PARAM,
     OFFSET_PARAM,
     SUBJECT_IDENTIFIER_PARAM,
+    ListSearch,
     LocalizationListParams,
-    LocalizationListSearchParams,
 )
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.models.fhir.resources.operation_outcome.resource import OperationOutcome
 from app.models.response import DeleteResponse, FHIRJSONResponse
 from app.models.ura import UraNumber
 from app.routers.dependencies import (
-    authorized_search_params,
+    authorized_search,
     get_auth_context,
     require_managing_source,
     require_scope,
@@ -184,10 +184,9 @@ def query(
     request: Request,
     service: Annotated[LocalizationListService, Depends(get_localization_list_service)],
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
-    params: Annotated[LocalizationListSearchParams, Depends(authorized_search_params)],
+    search: Annotated[ListSearch, Depends(authorized_search)],
 ) -> Any:
-    authorized_ura = ctx.claims.ura_number
-    return service.query(params, authorized_ura, request_url=str(request.url))
+    return service.query(search, ctx.claims.ura_number, request_url=str(request.url))
 
 
 @router.delete(

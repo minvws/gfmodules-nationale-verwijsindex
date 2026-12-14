@@ -11,6 +11,8 @@ from app.models.fhir.resources.localization_list.request import (
     DEVICE_IDENTIFIER_PARAM,
     OFFSET_PARAM,
     SUBJECT_IDENTIFIER_PARAM,
+    ListSearch,
+    LocalizationListParams,
     LocalizationListSearchParams,
 )
 from app.models.fhir.resources.localization_list.resource import LocalizationList
@@ -41,15 +43,19 @@ def service(
     )
 
 
-def _params(
+def _search(
     subject: str | None = None,
     source: str | None = None,
     count: int | None = None,
     offset: int = 0,
-) -> LocalizationListSearchParams:
+) -> ListSearch:
     return LocalizationListSearchParams.model_validate(
         {SUBJECT_IDENTIFIER_PARAM: subject, DEVICE_IDENTIFIER_PARAM: source, COUNT_PARAM: count, OFFSET_PARAM: offset}
-    )
+    ).to_search()
+
+
+def _delete_params(subject: str | None = None) -> LocalizationListParams:
+    return LocalizationListParams.model_validate({SUBJECT_IDENTIFIER_PARAM: subject})
 
 
 def _create_referrals(service: LocalizationListService, amount: int) -> None:
@@ -134,7 +140,7 @@ class TestQuery:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
         with caplog.at_level(logging.INFO):
-            bundle = service.query(_params(subject=TEST_PSEUDONYM_TOKEN), OTHER_URA)
+            bundle = service.query(_search(subject=TEST_PSEUDONYM_TOKEN), OTHER_URA)
 
         assert bundle.total == 1
         assert Log.LOCALIZATION_SUCCESS.event_id in _event_ids(caplog)
@@ -143,7 +149,7 @@ class TestQuery:
         self, service: LocalizationListService, caplog: pytest.LogCaptureFixture
     ) -> None:
         with caplog.at_level(logging.INFO):
-            bundle = service.query(_params(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA)
+            bundle = service.query(_search(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA)
 
         assert bundle.total == 0
         assert Log.LOCALIZATION_NO_MATCH.event_id in _event_ids(caplog)
@@ -153,7 +159,7 @@ class TestQuery:
         self, source: str | None, caplog: pytest.LogCaptureFixture
     ) -> None:
         with caplog.at_level(logging.INFO), pytest.raises(ValidationError, match="subject:identifier"):
-            _params(subject=INVALID_PSEUDONYM_TOKEN, source=source)
+            _search(subject=INVALID_PSEUDONYM_TOKEN, source=source)
 
         assert _event_ids(caplog) == []
 
@@ -163,7 +169,7 @@ class TestQuery:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
         with caplog.at_level(logging.INFO):
-            bundle = service.query(_params(source="SRC-001"), OTHER_URA)
+            bundle = service.query(_search(source="SRC-001"), OTHER_URA)
 
         assert bundle.total == 0
         assert Log.REFERRALS_QUERIED.event_id in _event_ids(caplog)
@@ -171,8 +177,8 @@ class TestQuery:
     def test_empty_query_returns_only_the_caller_records(self, service: LocalizationListService) -> None:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
-        assert service.query(_params(), AUTH_URA).total == 1
-        assert service.query(_params(), OTHER_URA).total == 0
+        assert service.query(_search(), AUTH_URA).total == 1
+        assert service.query(_search(), OTHER_URA).total == 0
 
 
 class TestQueryPagination:
@@ -187,7 +193,7 @@ class TestQueryPagination:
         )
         _create_referrals(paged, 3)
 
-        bundle = paged.query(_params(), AUTH_URA)
+        bundle = paged.query(_search(), AUTH_URA)
 
         assert bundle.total == 3
         assert len(bundle.entry) == 2
@@ -203,7 +209,7 @@ class TestQueryPagination:
         )
         _create_referrals(paged, 3)
 
-        bundle = paged.query(_params(count=50), AUTH_URA, request_url="List")
+        bundle = paged.query(_search(count=50), AUTH_URA, request_url="List")
 
         assert len(bundle.entry) == 2
         assert _links(bundle)["self"] == "List?_count=2&_offset=0"
@@ -211,7 +217,7 @@ class TestQueryPagination:
     def test_total_counts_all_matches_while_entries_hold_the_page(self, service: LocalizationListService) -> None:
         _create_referrals(service, 5)
 
-        bundle = service.query(_params(count=2, offset=4), AUTH_URA)
+        bundle = service.query(_search(count=2, offset=4), AUTH_URA)
 
         assert bundle.total == 5
         assert len(bundle.entry) == 1
@@ -222,7 +228,7 @@ class TestQueryPagination:
         devices = [
             entry.resource.get_device()
             for offset in (0, 2, 4)
-            for entry in service.query(_params(count=2, offset=offset), AUTH_URA).entry
+            for entry in service.query(_search(count=2, offset=offset), AUTH_URA).entry
             if entry.resource is not None
         ]
 
@@ -231,12 +237,12 @@ class TestQueryPagination:
     def test_omits_links_without_a_request_url(self, service: LocalizationListService) -> None:
         _create_referrals(service, 1)
 
-        assert service.query(_params(), AUTH_URA).link is None
+        assert service.query(_search(), AUTH_URA).link is None
 
     def test_first_page_links_to_the_next_page(self, service: LocalizationListService) -> None:
         _create_referrals(service, 5)
 
-        bundle = service.query(_params(count=2), AUTH_URA, request_url="List")
+        bundle = service.query(_search(count=2), AUTH_URA, request_url="List")
 
         assert _links(bundle) == {
             "self": "List?_count=2&_offset=0",
@@ -246,7 +252,7 @@ class TestQueryPagination:
     def test_middle_page_links_both_ways(self, service: LocalizationListService) -> None:
         _create_referrals(service, 5)
 
-        bundle = service.query(_params(count=2, offset=2), AUTH_URA, request_url="List")
+        bundle = service.query(_search(count=2, offset=2), AUTH_URA, request_url="List")
 
         assert _links(bundle) == {
             "self": "List?_count=2&_offset=2",
@@ -257,7 +263,7 @@ class TestQueryPagination:
     def test_last_page_links_only_back(self, service: LocalizationListService) -> None:
         _create_referrals(service, 5)
 
-        bundle = service.query(_params(count=2, offset=4), AUTH_URA, request_url="List")
+        bundle = service.query(_search(count=2, offset=4), AUTH_URA, request_url="List")
 
         assert _links(bundle) == {
             "self": "List?_count=2&_offset=4",
@@ -267,7 +273,7 @@ class TestQueryPagination:
     def test_previous_link_does_not_go_below_zero(self, service: LocalizationListService) -> None:
         _create_referrals(service, 5)
 
-        bundle = service.query(_params(count=2, offset=1), AUTH_URA, request_url="List")
+        bundle = service.query(_search(count=2, offset=1), AUTH_URA, request_url="List")
 
         assert _links(bundle)["previous"] == "List?_count=2&_offset=0"
 
@@ -275,7 +281,7 @@ class TestQueryPagination:
         _create_referrals(service, 1)
 
         bundle = service.query(
-            _params(source="SRC-000", count=5, offset=0),
+            _search(source="SRC-000", count=5, offset=0),
             AUTH_URA,
             request_url="https://nvi.example/fhir/List?source%3Aidentifier=SRC-000&_count=5&_offset=0",
         )
@@ -290,7 +296,7 @@ class TestQueryPagination:
         _create_referrals(service, 3)
 
         with caplog.at_level(logging.INFO):
-            service.query(_params(subject=TEST_PSEUDONYM_TOKEN, count=1), OTHER_URA)
+            service.query(_search(subject=TEST_PSEUDONYM_TOKEN, count=1), OTHER_URA)
 
         counts = [
             getattr(r, "result_count", None)
@@ -305,7 +311,7 @@ class TestQueryPagination:
         _create_referrals(service, 1)
 
         with caplog.at_level(logging.INFO):
-            bundle = service.query(_params(subject=TEST_PSEUDONYM_TOKEN, offset=10), OTHER_URA)
+            bundle = service.query(_search(subject=TEST_PSEUDONYM_TOKEN, offset=10), OTHER_URA)
 
         assert bundle.entry == []
         assert Log.LOCALIZATION_SUCCESS.event_id in _event_ids(caplog)
@@ -319,7 +325,7 @@ class TestDelete:
         outcome = service.delete(created.id, AUTH_URA, AUTH_SOURCE)
 
         assert outcome.issue[0].code == "informational"
-        assert service.query(_params(), AUTH_URA).total == 0
+        assert service.query(_search(), AUTH_URA).total == 0
 
     def test_hides_another_uras_resource_behind_not_found(self, service: LocalizationListService) -> None:
         created, _ = service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
@@ -335,7 +341,7 @@ class TestDelete:
         with pytest.raises(NotFoundError):
             service.delete(created.id, AUTH_URA, OTHER_SOURCE)
 
-        assert service.query(_params(), AUTH_URA).total == 1
+        assert service.query(_search(), AUTH_URA).total == 1
 
     def test_raises_not_found_for_unknown_id(self, service: LocalizationListService) -> None:
         with pytest.raises(NotFoundError):
@@ -349,7 +355,7 @@ class TestDeleteByQuery:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
         with caplog.at_level(logging.INFO):
-            _, status = service.delete_by_query(_params(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA, AUTH_SOURCE)
+            _, status = service.delete_by_query(_delete_params(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA, AUTH_SOURCE)
 
         assert status == 200
         assert Log.ALL_PATIENT_REFERRALS_DELETED.event_id in _event_ids(caplog)
@@ -360,7 +366,7 @@ class TestDeleteByQuery:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
         with caplog.at_level(logging.INFO):
-            _, status = service.delete_by_query(_params(), AUTH_URA, AUTH_SOURCE)
+            _, status = service.delete_by_query(_delete_params(), AUTH_URA, AUTH_SOURCE)
 
         assert status == 200
         assert Log.ALL_ORGANIZATION_REFERRALS_DELETED.event_id in _event_ids(caplog)
@@ -369,17 +375,17 @@ class TestDeleteByQuery:
         service.create(make_list_resource(ura=str(AUTH_URA), source_id=AUTH_SOURCE), AUTH_URA)
         service.create(make_list_resource(ura=str(AUTH_URA), source_id=OTHER_SOURCE), AUTH_URA)
 
-        _, status = service.delete_by_query(_params(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA, AUTH_SOURCE)
+        _, status = service.delete_by_query(_delete_params(subject=TEST_PSEUDONYM_TOKEN), AUTH_URA, AUTH_SOURCE)
 
         assert status == 200
         # The sibling source's referral for the same URA and pseudonym survives.
-        remaining = service.query(_params(), AUTH_URA)
+        remaining = service.query(_search(), AUTH_URA)
         assert remaining.total == 1
         assert remaining.entry[0].resource is not None
         assert remaining.entry[0].resource.get_device() == OTHER_SOURCE
 
     def test_reports_not_found_when_nothing_matched(self, service: LocalizationListService) -> None:
-        outcome, status = service.delete_by_query(_params(), AUTH_URA, "NOTHING")
+        outcome, status = service.delete_by_query(_delete_params(), AUTH_URA, "NOTHING")
 
         assert status == 404
         assert outcome.issue[0].code == "not-found"
@@ -387,7 +393,7 @@ class TestDeleteByQuery:
     def test_reports_the_deleted_count_on_success(self, service: LocalizationListService) -> None:
         service.create(make_list_resource(ura=str(AUTH_URA)), AUTH_URA)
 
-        outcome, status = service.delete_by_query(_params(), AUTH_URA, AUTH_SOURCE)
+        outcome, status = service.delete_by_query(_delete_params(), AUTH_URA, AUTH_SOURCE)
 
         assert status == 200
         assert outcome.issue[0].details is not None
@@ -397,7 +403,7 @@ class TestDeleteByQuery:
         self, service: LocalizationListService, caplog: pytest.LogCaptureFixture
     ) -> None:
         with caplog.at_level(logging.INFO):
-            service.delete_by_query(_params(), AUTH_URA, "NOTHING")
+            service.delete_by_query(_delete_params(), AUTH_URA, "NOTHING")
 
         assert Log.ALL_PATIENT_REFERRALS_DELETED.event_id not in _event_ids(caplog)
         assert Log.ALL_ORGANIZATION_REFERRALS_DELETED.event_id not in _event_ids(caplog)

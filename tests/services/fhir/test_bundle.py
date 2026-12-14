@@ -309,12 +309,10 @@ class TestEntryFailureMapping:
         assert result.response.outcome is not None
         assert result.response.outcome.issue[0].code == expected_code
 
-    @pytest.mark.parametrize(
-        ("scope", "status"),
-        [(AuthorizationScope.READ, "403"), (AuthorizationScope.LOCALIZE, "422")],
-    )
-    def test_invalid_subject_with_own_source_uses_existing_scope_fallback(
-        self, bundle_service: BundleService, scope: AuthorizationScope, status: str
+    @pytest.mark.parametrize("scope", [AuthorizationScope.READ, AuthorizationScope.LOCALIZE])
+    @pytest.mark.parametrize("subject", ["not-a-valid-token!!!", "wrong-system|not-a-valid-token!!!"])
+    def test_invalid_subject_with_own_source_is_a_validation_error(
+        self, bundle_service: BundleService, scope: AuthorizationScope, subject: str
     ) -> None:
         ctx = AuthContext(
             claims=AuthenticationClaims(
@@ -327,35 +325,15 @@ class TestEntryFailureMapping:
             scope=[scope],
             audience="nvi.service",
         )
-        url = f"List?subject:identifier=not-a-valid-token!!!&source:identifier={TEST_SOURCE_ID}"
+        url = f"List?subject:identifier={subject}&source:identifier={TEST_SOURCE_ID}"
 
         result = bundle_service.process_entry(ctx=ctx, entry=_entry("GET", url), index=0)
 
         assert result.response is not None
-        assert result.response.status == status
+        assert result.response.status == "422"
         assert result.response.outcome is not None
-        if status == "422":
-            assert result.response.outcome.issue[0].code == "invalid"
+        assert result.response.outcome.issue[0].code == "invalid"
         assert "not-a-valid-token!!!" not in str(result.response.outcome.model_dump())
-
-    def test_invalid_subject_system_keeps_stricter_scope_requirement(self, bundle_service: BundleService) -> None:
-        ctx = AuthContext(
-            claims=AuthenticationClaims(
-                ura_number=AUTH_URA,
-                organization_name="Org",
-                oin="00000000000000000001",
-                acting_organization_name="client.example.nl",
-                source_id=TEST_SOURCE_ID,
-            ),
-            scope=[AuthorizationScope.READ],
-            audience="nvi.service",
-        )
-        url = f"List?subject:identifier=wrong-system|value&source:identifier={TEST_SOURCE_ID}"
-
-        result = bundle_service.process_entry(ctx=ctx, entry=_entry("GET", url), index=0)
-
-        assert result.response is not None
-        assert result.response.status == "403"
 
     def test_read_of_an_unknown_id_logs_no_event(
         self, bundle_service: BundleService, caplog: pytest.LogCaptureFixture

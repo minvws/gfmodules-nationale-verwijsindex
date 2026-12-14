@@ -6,15 +6,12 @@ from fastapi import Body, Depends, Query, Request
 from app.models.auth.context import AuthContext
 from app.models.auth.data import AuthorizationScope
 from app.models.fhir.resources.localization_list.request import (
+    ListSearch,
     LocalizationListParams,
     LocalizationListSearchParams,
 )
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.services.auth.auth_context import AuthContextService
-from app.services.exceptions import (
-    UnauthorizedManagingRequestError,
-    UnauthorizedScopeError,
-)
 
 
 def get_auth_context(request: Request) -> AuthContext:
@@ -24,32 +21,14 @@ def get_auth_context(request: Request) -> AuthContext:
 
 def require_scope(scope: AuthorizationScope) -> Callable[..., AuthContext]:
     def dependency(ctx: Annotated[AuthContext, Depends(get_auth_context)]) -> AuthContext:
-        if scope not in ctx.scope:
-            raise UnauthorizedScopeError(scopes=ctx.scope, required_scope=scope)
+        AuthContextService.assert_scope(ctx, scope)
         return ctx
 
     return dependency
 
 
-def _require_managing_request(ctx: AuthContext) -> AuthContext:
-    if not AuthContextService.is_managing_request(ctx):
-        raise UnauthorizedManagingRequestError()
-    return ctx
-
-
 def require_managing_source(ctx: Annotated[AuthContext, Depends(get_auth_context)]) -> str:
-    """The source the caller is authenticated as, for operations that must have one."""
-    source_id = _require_managing_request(ctx).claims.source_id
-    assert source_id is not None
-    return source_id
-
-
-def require_scope_for_localization_query(params: LocalizationListSearchParams, ctx: AuthContext) -> AuthContext:
-    """Require LOCALIZE scope for localization queries, READ scope for other queries."""
-    required_scope = AuthorizationScope.LOCALIZE if params.is_localize_params() else AuthorizationScope.READ
-    if required_scope not in ctx.scope:
-        raise UnauthorizedScopeError(scopes=ctx.scope, required_scope=required_scope)
-    return ctx
+    return AuthContextService.require_managing_source(ctx)
 
 
 def require_source_matches_body(
@@ -63,22 +42,16 @@ def require_source_matches_body(
     return AuthContextService.assert_source_matches(ctx, data.get_device())
 
 
-def require_source_matches_query(params: LocalizationListParams, ctx: AuthContext) -> AuthContext:
-    return AuthContextService.assert_source_matches(ctx, params.source)
-
-
-def authorized_search_params(
+def authorized_search(
     params: Annotated[LocalizationListSearchParams, Query()],
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
-) -> LocalizationListSearchParams:
-    require_scope_for_localization_query(params, ctx)
-    require_source_matches_query(params, ctx)
-    return params
+) -> ListSearch:
+    return AuthContextService.authorize_search(ctx, params)
 
 
 def source_matched_params(
     params: Annotated[LocalizationListParams, Query()],
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
 ) -> LocalizationListParams:
-    require_source_matches_query(params, ctx)
+    AuthContextService.assert_source_matches(ctx, params.source)
     return params

@@ -82,6 +82,50 @@ class TestRegisterBundle:
         statuses = [e["response"]["status"] for e in response.json()["entry"]]
         assert statuses == ["201", "403"]
 
+    def test_get_validation_and_authorization_are_per_entry(self, read_client: TestClient) -> None:
+        body = _bundle(
+            {"request": {"method": "GET", "url": "/List?_count=abc"}},
+            {"request": {"method": "GET", "url": "/List"}},
+            {"request": {"method": "GET", "url": f"/List?subject:identifier={TEST_PSEUDONYM_TOKEN}&_count=1"}},
+        )
+
+        response = read_client.post("/fhir", json=body, headers=FHIR_JSON)
+
+        assert response.status_code == 200
+        entries = response.json()["entry"]
+        assert [entry["response"]["status"] for entry in entries] == ["422", "200", "403"]
+        invalid = entries[0]["response"]["outcome"]["issue"][0]
+        assert invalid["code"] == "invalid"
+        assert "_count" in invalid["details"]["text"]
+        assert entries[1]["resource"]["type"] == "searchset"
+        denied = entries[2]["response"]["outcome"]["issue"][0]
+        assert denied["code"] == "forbidden"
+        assert "nvi:localize" in denied["details"]["text"]
+
+    def test_invalid_get_matches_standalone_without_search_scope(
+        self,
+        referral_service: ReferralService,
+        crypto_client: CryptoServiceApiClientMock,
+        key_info_service: KeyInfoService,
+    ) -> None:
+        client = make_test_client(
+            referral_service, crypto_client, key_info_service, make_auth_context(scopes=[AuthorizationScope.CREATE])
+        )
+        body = _bundle(
+            {"request": {"method": "GET", "url": "/List?_count=abc"}},
+            {"request": {"method": "GET", "url": "/List"}},
+        )
+
+        standalone = client.get("/fhir/List?_count=abc")
+        response = client.post("/fhir", json=body, headers=FHIR_JSON)
+
+        assert standalone.status_code == 422
+        assert response.status_code == 200
+        invalid, denied = response.json()["entry"]
+        assert invalid["response"]["status"] == str(standalone.status_code)
+        assert denied["response"]["status"] == "403"
+        assert "nvi:read" in denied["response"]["outcome"]["issue"][0]["details"]["text"]
+
     def test_pages_a_get_query_entry(self, client: TestClient) -> None:
         client.post("/fhir", json=_bundle(_post_entry()), headers=FHIR_JSON)
 
@@ -441,13 +485,16 @@ class TestInvalidEntryLogging:
         assert [e["response"]["status"] for e in response.json()["entry"]] == ["201", "422", "400"]
         assert len(records.for_event(Log.INVALID_REQUEST)) == 2
 
-    def test_keeps_the_subject_token_out_of_the_logs_of_a_rejected_entry(self, client: TestClient) -> None:
-        entry = {"request": {"method": "DELETE", "url": "List?subject:identifier=urn:wrong|leaky-token-value"}}
+    @pytest.mark.parametrize("method", ["GET", "DELETE"])
+    def test_keeps_the_subject_token_out_of_the_logs_of_a_rejected_entry(self, client: TestClient, method: str) -> None:
+        entry = {"request": {"method": method, "url": "List?subject:identifier=urn:wrong|leaky-token-value"}}
         with capture_records("app") as records:
             response = client.post("/fhir", json=_bundle(entry), headers=FHIR_JSON)
 
         assert response.json()["entry"][0]["response"]["status"] == "422"
+        assert "leaky-token-value" not in response.text
         assert_event_emitted(records, Log.INVALID_REQUEST, http_status=422)
+        assert records.for_event(Log.REFERRAL_ACCESS_DENIED) == []
         assert not [entry for entry in records if "leaky-token-value" in json.dumps(entry.payload)]
 
     def test_keeps_the_requested_resource_out_of_the_logs_of_a_rejected_entry(self, client: TestClient) -> None:
