@@ -70,7 +70,9 @@ class BundleService:
             return resolved_url
 
         query = self._validated_query(method, resolved_url)
-        if isinstance(query, ValidationError):
+        # Mirror the standalone List routes: a search validates its params before the scope check (its scope
+        # depends on them), while a DELETE checks scope and managing source first.
+        if method == "GET" and isinstance(query, ValidationError):
             return self._invalid_query_entry(index, query)
 
         required_scope = self.required_scope(method, resolved_url, query)
@@ -91,6 +93,8 @@ class BundleService:
                 return validated
             resource = validated
 
+        if isinstance(query, ValidationError):
+            return self._invalid_query_entry(index, query)
         params = query
 
         denied = self._deny_mismatched_source(ctx, resource, params, index)
@@ -191,8 +195,11 @@ class BundleService:
         if method not in ("GET", "DELETE") or resolved_url.id is not None:
             return None
         model = LocalizationListSearchParams if method == "GET" else LocalizationListParams
+        params = resolved_url.params
+        if method == "GET" and params is None:
+            params = {}
         try:
-            return model.model_validate(resolved_url.params)
+            return model.model_validate(params)
         except ValidationError as e:
             return e
 

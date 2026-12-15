@@ -184,8 +184,28 @@ class TestEntryRequestDtoFromUrl:
 
         assert dto.params == {"source:identifier": "SRC-001", "subject:identifier": "pseu"}
 
-    def test_has_no_params_when_query_is_absent(self) -> None:
-        assert EntryRequestDto.from_url("List").params is None
+    @pytest.mark.parametrize("url", ["List", "/List", "List?", "/List?"])
+    def test_has_no_params_when_query_is_absent(self, url: str) -> None:
+        dto = EntryRequestDto.from_url(url)
+
+        assert dto.params is None
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "List?unsupported=",
+            "List?_count=",
+            "List?_offset=",
+            "List?unsupported",
+            "List?&",
+            "List?source:identifier=",
+            "List?subject:identifier=",
+        ],
+    )
+    def test_ignores_empty_query_parameters(self, url: str) -> None:
+        dto = EntryRequestDto.from_url(url)
+
+        assert dto.params is None
 
     def test_rejects_a_path_beyond_the_resource_id(self) -> None:
         with pytest.raises(ValueError):
