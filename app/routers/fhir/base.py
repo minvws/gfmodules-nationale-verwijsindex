@@ -1,7 +1,7 @@
 import logging
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.dependencies import get_bundle_service, get_capability_statement
 from app.models.auth.context import AuthContext
@@ -12,6 +12,7 @@ from app.models.response import FHIRJSONResponse
 from app.routers.dependencies import get_auth_context
 from app.services.exceptions import InvalidModelError
 from app.services.fhir.bundle import BundleService
+from app.utils.load_capability_statement import with_urls
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["FHIR"], prefix="/fhir")
@@ -23,7 +24,9 @@ def register(
     bundle_service: Annotated[BundleService, Depends(get_bundle_service)],
     ctx: Annotated[AuthContext, Depends(get_auth_context)],
 ) -> Any:
-    results_bundle = Bundle[Any](entry=[])
+    # Entries are processed independently, so a batch gets a batch-response. Transaction bundles are still
+    # accepted for backwards compatibility, but are not atomic and keep their previous response type.
+    results_bundle = Bundle[Any](type="batch-response", entry=[]) if data.type == "batch" else Bundle[Any](entry=[])
     valid_bundle = bundle_service.validate_localization_bundle_structure(data)
     if not valid_bundle:
         raise InvalidModelError("Bundle.entry is invalid")
@@ -52,7 +55,8 @@ def register(
     },
 )
 def metadata(
+    request: Request,
     capability_statement: Annotated[dict[str, Any], Depends(get_capability_statement)],
 ) -> FHIRJSONResponse:
     """Return the FHIR CapabilityStatement for this server."""
-    return FHIRJSONResponse(content=capability_statement)
+    return FHIRJSONResponse(content=with_urls(capability_statement, str(request.url)))
