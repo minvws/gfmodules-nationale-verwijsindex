@@ -7,7 +7,7 @@ import pytest
 from gfmodules.logging import LogEvent
 
 from app.db.db import Database
-from app.db.models.organization import OrganizationEntity
+from app.db.models.organization import OrganizationEntity, ura_external_id
 from app.db.models.referral import ReferralEntity
 from app.logging.events import Log
 from app.models.pseudonym import EncryptedPseudonym
@@ -105,7 +105,9 @@ def test_add_one_requires_an_active_organization(
     ura_number = UraNumber("10000001")
     if deleted_at is not None:
         with database.get_db_session() as session:
-            session.add(OrganizationEntity(id=uuid4(), external_id=ura_number.value, deleted_at=deleted_at))
+            session.add(
+                OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura_number.value), deleted_at=deleted_at)
+            )
             session.commit()
     key_info = key_info_service.add_one("some-label", "AES_CBC")
 
@@ -125,8 +127,12 @@ def test_add_one_links_the_referral_to_the_active_organization(
     ura_number = UraNumber("10000001")
     active_id = uuid4()
     with database.get_db_session() as session:
-        session.add(OrganizationEntity(id=uuid4(), external_id=ura_number.value, deleted_at=datetime(2026, 1, 1)))
-        session.add(OrganizationEntity(id=active_id, external_id=ura_number.value))
+        session.add(
+            OrganizationEntity(
+                id=uuid4(), external_id=ura_external_id(ura_number.value), deleted_at=datetime(2026, 1, 1)
+            )
+        )
+        session.add(OrganizationEntity(id=active_id, external_id=ura_external_id(ura_number.value)))
         session.commit()
 
     referral = store_referral(referral_service, key_info_service, ura_number)

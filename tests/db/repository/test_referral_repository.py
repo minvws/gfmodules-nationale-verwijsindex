@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.config import ConfigDatabase
 from app.db.db import Database
 from app.db.models.key_info import KeyInfoEntity
-from app.db.models.organization import OrganizationEntity
+from app.db.models.organization import OrganizationEntity, ura_external_id
 from app.db.models.referral import ReferralEntity
 from app.db.repository.referral_repository import ReferralRepository
 from tests.conftest import OrganizationFor
@@ -426,7 +426,7 @@ def test_referral_visibility_depends_on_its_organization(
         referral_repository.add_one(mock_referral_entity)
         if recreate:
             # Referrals are not transferred to a recreated organization with the same URA number
-            referral_repository.db_session.add(OrganizationEntity(id=uuid4(), external_id=ura_number))
+            referral_repository.db_session.add(OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura_number)))
             referral_repository.db_session.commit()
 
         by_id = referral_repository.find_by_id(mock_referral_entity.id)
@@ -472,7 +472,7 @@ def test_referrals_of_a_deleted_organization_are_not_deleted_through_its_ura_num
         mock_referral_entity.organization.deleted_at = NOW
         mock_referral_entity.key_info = mock_key_info
         referral_repository.add_one(mock_referral_entity)
-        referral_repository.db_session.add(OrganizationEntity(id=uuid4(), external_id=ura_number))
+        referral_repository.db_session.add(OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura_number)))
         referral_repository.db_session.commit()
 
         deleted = referral_repository.delete_many(ura_number=ura_number)
