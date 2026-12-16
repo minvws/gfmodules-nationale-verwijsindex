@@ -2,7 +2,8 @@ import logging
 from typing import Annotated, Any
 
 from fastapi import Query
-from pydantic import BaseModel, ValidateAs, field_validator
+from pydantic import BaseModel, ConfigDict, ValidateAs, field_validator
+from pydantic.dataclasses import dataclass
 
 from app.models.fhir.elements import Identifier
 from app.models.fhir.resources.data import (
@@ -21,6 +22,8 @@ DEVICE_IDENTIFIER_PARAM = "source:identifier"
 CODE_PARAM = "code"
 COUNT_PARAM = "_count"
 OFFSET_PARAM = "_offset"
+
+_VALIDATION_CONFIG = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
 
 def _create_openapi_examples(system: str) -> dict[str, Any]:
@@ -52,7 +55,7 @@ def _subject_from_query(value: str) -> OprfPseudonym:
 
 
 class LocalizationListParams(BaseModel):
-    model_config = {"extra": "forbid", "hide_input_in_errors": True}
+    model_config = _VALIDATION_CONFIG
 
     subject: Annotated[OprfPseudonym, ValidateAs(str, _subject_from_query)] | None = Query(
         alias=SUBJECT_IDENTIFIER_PARAM,
@@ -94,11 +97,23 @@ class LocalizationListParams(BaseModel):
             return None
         return identifier.value
 
-    def empty(self) -> bool:
-        return self.subject is None and self.source is None
 
-    def is_localize_params(self) -> bool:
-        return self.subject is not None and self.source is None
+@dataclass(frozen=True, config=_VALIDATION_CONFIG)
+class LocalizeSearch:
+    subject: OprfPseudonym
+    count: int | None
+    offset: int
+
+
+@dataclass(frozen=True, config=_VALIDATION_CONFIG)
+class OwnRegistrationsSearch:
+    subject: OprfPseudonym | None
+    source: str | None
+    count: int | None
+    offset: int
+
+
+type ListSearch = LocalizeSearch | OwnRegistrationsSearch
 
 
 class LocalizationListSearchParams(LocalizationListParams):
@@ -116,3 +131,9 @@ class LocalizationListSearchParams(LocalizationListParams):
         ge=0,
         description="Number of entries to skip before the first entry of the page",
     )
+
+    def to_search(self) -> ListSearch:
+        """Only a subject without a source requests localization, regardless of paging."""
+        if self.subject is not None and self.source is None:
+            return LocalizeSearch(subject=self.subject, count=self.count, offset=self.offset)
+        return OwnRegistrationsSearch(subject=self.subject, source=self.source, count=self.count, offset=self.offset)

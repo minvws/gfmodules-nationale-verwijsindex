@@ -9,8 +9,9 @@ from app.models.fhir.bundle import Bundle, BundleEntry, BundleLink
 from app.models.fhir.resources.localization_list.request import (
     COUNT_PARAM,
     OFFSET_PARAM,
+    ListSearch,
     LocalizationListParams,
-    LocalizationListSearchParams,
+    LocalizeSearch,
 )
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.models.fhir.resources.operation_outcome.resource import OperationOutcome
@@ -64,7 +65,7 @@ class LocalizationListService:
 
     def query(
         self,
-        params: LocalizationListSearchParams,
+        search: ListSearch,
         authenticated_ura: UraNumber,
         request_url: str | None = None,
     ) -> Bundle[LocalizationList]:
@@ -73,22 +74,22 @@ class LocalizationListService:
 
         When `request_url` is given, the bundle links to the current, next and previous page.
         """
-        page_size = min(params.count or self.default_page_size, self.max_page_size)
+        page_size = min(search.count or self.default_page_size, self.max_page_size)
 
-        if params.is_localize_params() and params.subject is not None:
+        if isinstance(search, LocalizeSearch):
             total, referrals = self.pseudonym_referral_service.localize(
-                params.subject, authenticated_ura, limit=page_size, offset=params.offset
+                search.subject, authenticated_ura, limit=page_size, offset=search.offset
             )
         else:
             total, referrals = self.pseudonym_referral_service.query(
-                authenticated_ura, pseudonym=params.subject, source=params.source, limit=page_size, offset=params.offset
+                authenticated_ura, pseudonym=search.subject, source=search.source, limit=page_size, offset=search.offset
             )
 
         bundle = Bundle(
             type="searchset",
             total=total,
             link=(
-                self._page_links(request_url, page_size=page_size, offset=params.offset, total=total)
+                self._page_links(request_url, page_size=page_size, offset=search.offset, total=total)
                 if request_url is not None
                 else None
             ),

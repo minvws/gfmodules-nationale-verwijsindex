@@ -11,13 +11,18 @@ from app.errors.mapping import DEFAULT_SPEC, UNEXPECTED_ERROR_MESSAGE, spec_for
 from app.logging.events import Log
 from app.models.auth.context import AuthContext
 from app.models.auth.data import AuthorizationScope
-from app.models.fhir.bundle import Bundle, BundleEntry, EntryRequest, EntryRequestDto, EntryResponse
-from app.models.fhir.resources.localization_list.request import LocalizationListParams, LocalizationListSearchParams
+from app.models.fhir.bundle import Bundle, BundleEntry, EntryRequestDto, EntryResponse
+from app.models.fhir.resources.localization_list.request import (
+    LocalizationListParams,
+    LocalizationListSearchParams,
+    LocalizeSearch,
+)
 from app.models.fhir.resources.localization_list.resource import LocalizationList
 from app.models.ura import UraNumber
 from app.services.auth.auth_context import AuthContextService
 from app.services.exceptions import (
     InvalidResourceError,
+    UnauthorizedError,
     UnauthorizedManagingRequestError,
     UnauthorizedScopeError,
     UnauthorizedSourceError,
@@ -34,6 +39,11 @@ def _error_entry(index: int, reason: str, status: int, code: str) -> BundleEntry
 def _reject_invalid_entry(index: int, reason: str, code: str) -> BundleEntry[Any]:
     log_invalid_request(422, reason)
     return _error_entry(index, reason, 422, code)
+
+
+def _deny_entry(index: int, error: UnauthorizedError, reason: str) -> BundleEntry[Any]:
+    gflog.emit(logger, Log.REFERRAL_ACCESS_DENIED, f"Bundle entry denied: {reason}")
+    return _error_entry(index, str(error), 403, "forbidden")
 
 
 def _entry_for_exception(index: int, exc: Exception) -> BundleEntry[Any]:
@@ -61,109 +71,97 @@ class BundleService:
         self.localization_list_service = localization_list_service
 
     def process_entry(self, ctx: AuthContext, entry: BundleEntry[Any], index: int) -> BundleEntry[Any]:
-        if entry.request is None:
-            return _reject_invalid_entry(index, "request is required", "required")
+        """Report request errors separately from failures while executing the authorized action."""
+        try:
+            action = self._prepare_entry(ctx, entry, index)
+        except ValidationError as exc:
+            return self._invalid_query_entry(index, exc)
+        except UnauthorizedScopeError as exc:
+            return _deny_entry(index, exc, "missing scope")
+        except UnauthorizedManagingRequestError as exc:
+            return _deny_entry(index, exc, "not a managing request")
+        except UnauthorizedSourceError as exc:
+            return _deny_entry(index, exc, "source does not match the authenticated source")
+        except InvalidResourceError as exc:
+            return _entry_for_exception(index, exc)
 
-        method = entry.request.method
-        resolved_url = self.resolve_request_url(entry.request.url, index)
-        if isinstance(resolved_url, BundleEntry):
-            return resolved_url
+        if isinstance(action, BundleEntry):
+            return action
 
-        query = self._validated_query(method, resolved_url)
-        required_scope = self.required_scope(method, resolved_url, query)
-        if required_scope is not None and required_scope not in ctx.scope:
-            error: Exception = UnauthorizedScopeError(ctx.scope, required_scope)
-            gflog.emit(logger, Log.REFERRAL_ACCESS_DENIED, "Bundle entry denied: missing scope")
-            return BundleEntry(response=EntryResponse.make_forbidden_response(msg=f"Bundle.entry.{index}: {error}"))
-
-        if self.requires_managing_request(method) and not AuthContextService.is_managing_request(ctx):
-            error = UnauthorizedManagingRequestError()
-            gflog.emit(logger, Log.REFERRAL_ACCESS_DENIED, "Bundle entry denied: not a managing request")
-            return BundleEntry(response=EntryResponse.make_forbidden_response(msg=f"Bundle.entry.{index}: {error}"))
-
-        resource: LocalizationList | None = None
-        if method == "POST":
-            validated = self._validate_post_resource(entry, index)
-            if isinstance(validated, BundleEntry):
-                return validated
-            resource = validated
-
-        if isinstance(query, ValidationError):
-            return self._invalid_query_entry(index, query)
-        params = query
-
-        denied = self._deny_mismatched_source(ctx, resource, params, index)
-        if denied is not None:
-            return denied
-
-        action = self._entry_action(ctx, entry.request, resolved_url, resource, params)
-        if action is None:
-            return BundleEntry(
-                response=EntryResponse.make_forbidden_response(
-                    msg=f"Bundle.entry.{index}.request.method {method} not supported"
-                )
-            )
-
-        return self._entry_result(index, action)
-
-    def _entry_action(
-        self,
-        ctx: AuthContext,
-        request: EntryRequest,
-        resolved_url: EntryRequestDto,
-        resource: LocalizationList | None,
-        params: LocalizationListParams | None,
-    ) -> Callable[[], BundleEntry[Any]] | None:
-        authenticated_ura = ctx.claims.ura_number
-        resource_id = resolved_url.id
-
-        match request.method:
-            case "GET":
-                if resource_id is not None:
-                    return lambda: BundleEntry(
-                        resource=self.localization_list_service.get(resource_id, authenticated_ura),
-                        response=EntryResponse.make_good_response("Resource has been retrieved successfully"),
-                    )
-
-                query_params = params
-                assert isinstance(query_params, LocalizationListSearchParams)
-                message = (
-                    "Localized successfully"
-                    if query_params.is_localize_params()
-                    else "Search has been performed successfully"
-                )
-                return lambda: BundleEntry(
-                    resource=self.localization_list_service.query(
-                        query_params, authenticated_ura, request_url=request.url
-                    ),
-                    response=EntryResponse.make_good_response(message),
-                )
-
-            case "POST":
-                post_resource = resource
-                assert post_resource is not None
-                return lambda: self._create_entry(post_resource, authenticated_ura)
-
-            case "DELETE":
-                managing_source = ctx.claims.source_id
-                assert managing_source is not None
-
-                if resource_id is not None:
-                    return lambda: self._delete_by_id_entry(resource_id, authenticated_ura, managing_source)
-
-                delete_params = params
-                assert delete_params is not None
-                return lambda: self._delete_by_query_entry(delete_params, authenticated_ura, managing_source)
-
-            case _:
-                return None
-
-    def _entry_result(self, index: int, action: Callable[[], BundleEntry[Any]]) -> BundleEntry[Any]:
-        """Run an entry's service call, mapping any raised exception to an error entry."""
+        # Service failures are not request validation errors.
         try:
             return action()
         except Exception as exc:  # noqa: BLE001
             return _entry_for_exception(index, exc)
+
+    def _prepare_entry(
+        self, ctx: AuthContext, entry: BundleEntry[Any], index: int
+    ) -> Callable[[], BundleEntry[Any]] | BundleEntry[Any]:
+        """Validate and authorize the requested action, or return a rejection for this entry."""
+        request = entry.request
+        if request is None:
+            return _reject_invalid_entry(index, "request is required", "required")
+
+        resolved_url = self.resolve_request_url(request.url, index)
+        if isinstance(resolved_url, BundleEntry):
+            return resolved_url
+
+        authenticated_ura = ctx.claims.ura_number
+
+        match request.method:
+            case "GET":
+                return self._prepare_get(ctx, resolved_url, request.url)
+
+            case "POST":
+                AuthContextService.assert_scope(ctx, AuthorizationScope.CREATE)
+                AuthContextService.require_managing_source(ctx)
+                resource = entry.resource
+                if resource is None:
+                    return _reject_invalid_entry(index, "resource cannot be empty", "required")
+                if not isinstance(resource, LocalizationList):
+                    return _reject_invalid_entry(index, "invalid List resource", "invalid")
+                AuthContextService.assert_source_matches(ctx, resource.get_device())
+                return lambda: self._create_entry(resource, authenticated_ura)
+
+            case "DELETE":
+                AuthContextService.assert_scope(ctx, AuthorizationScope.DELETE)
+                managing_source = AuthContextService.require_managing_source(ctx)
+                resource_id = resolved_url.id
+                if resource_id is not None:
+                    return lambda: self._delete_by_id_entry(resource_id, authenticated_ura, managing_source)
+
+                delete_params = LocalizationListParams.model_validate(resolved_url.params)
+                AuthContextService.assert_source_matches(ctx, delete_params.source)
+                return lambda: self._delete_by_query_entry(delete_params, authenticated_ura, managing_source)
+
+            case _:
+                return BundleEntry(
+                    response=EntryResponse.make_forbidden_response(
+                        msg=f"Bundle.entry.{index}.request.method {request.method} not supported"
+                    )
+                )
+
+    def _prepare_get(
+        self, ctx: AuthContext, target: EntryRequestDto, request_url: str
+    ) -> Callable[[], BundleEntry[Any]]:
+        ura = ctx.claims.ura_number
+        resource_id = target.id
+        if resource_id is not None:
+            AuthContextService.assert_scope(ctx, AuthorizationScope.READ)
+            return lambda: BundleEntry(
+                resource=self.localization_list_service.get(resource_id, ura),
+                response=EntryResponse.make_good_response("Resource has been retrieved successfully"),
+            )
+
+        params = LocalizationListSearchParams.model_validate(target.params or {})
+        search = AuthContextService.authorize_search(ctx, params)
+        message = (
+            "Localized successfully" if isinstance(search, LocalizeSearch) else "Search has been performed successfully"
+        )
+        return lambda: BundleEntry(
+            resource=self.localization_list_service.query(search, ura, request_url=request_url),
+            response=EntryResponse.make_good_response(message),
+        )
 
     def _create_entry(self, resource: LocalizationList, authenticated_ura: UraNumber) -> BundleEntry[Any]:
         stored, created = self.localization_list_service.create(resource, authenticated_ura)
@@ -184,90 +182,11 @@ class BundleService:
         return BundleEntry(response=EntryResponse(status=str(status_code), outcome=outcome))
 
     @staticmethod
-    def _validated_query(method: str, resolved_url: EntryRequestDto) -> LocalizationListParams | ValidationError | None:
-        if method not in ("GET", "DELETE") or resolved_url.id is not None:
-            return None
-        model = LocalizationListSearchParams if method == "GET" else LocalizationListParams
-        params = resolved_url.params
-        if method == "GET" and params is None:
-            params = {}
-        try:
-            return model.model_validate(params)
-        except ValidationError as e:
-            return e
-
-    @staticmethod
     def _invalid_query_entry(index: int, error: ValidationError) -> BundleEntry[Any]:
         missing = all(err["type"] == "missing" for err in error.errors())
         return _reject_invalid_entry(
             index, f"invalid url parameter: {summarize_reason(error)}", "required" if missing else "invalid"
         )
-
-    def _deny_mismatched_source(
-        self,
-        ctx: AuthContext,
-        resource: LocalizationList | None,
-        params: LocalizationListParams | None,
-        index: int,
-    ) -> BundleEntry[Any] | None:
-        """Reject an entry naming a source other than the caller's, mirroring the standalone routes.
-
-        Returns ``None`` when the entry may proceed. An entry that names no source at all
-        is left alone, so localization searches keep working for a caller without one.
-        """
-        try:
-            entry_source = resource.get_device() if resource is not None else (params.source if params else None)
-        except InvalidResourceError as e:
-            # A source built on the wrong naming system, which the standalone route rejects
-            # before it reaches the service too.
-            return _entry_for_exception(index, e)
-
-        try:
-            AuthContextService.assert_source_matches(ctx, entry_source)
-        except UnauthorizedSourceError as error:
-            gflog.emit(
-                logger,
-                Log.REFERRAL_ACCESS_DENIED,
-                "Bundle entry denied: source does not match the authenticated source",
-            )
-            return BundleEntry(response=EntryResponse.make_forbidden_response(msg=f"Bundle.entry.{index}: {error}"))
-
-        return None
-
-    def _validate_post_resource(self, entry: BundleEntry[Any], index: int) -> LocalizationList | BundleEntry[Any]:
-        """Return the validated ``LocalizationList`` or an error ``BundleEntry``."""
-        if entry.resource is None:
-            return _reject_invalid_entry(index, "resource cannot be empty", "required")
-
-        if not isinstance(entry.resource, LocalizationList):
-            return _reject_invalid_entry(index, "invalid List resource", "invalid")
-
-        return entry.resource
-
-    @staticmethod
-    def required_scope(
-        method: str, resolved_url: EntryRequestDto, query: LocalizationListParams | ValidationError | None
-    ) -> AuthorizationScope | None:
-        match method:
-            case "POST":
-                return AuthorizationScope.CREATE
-            case "DELETE":
-                return AuthorizationScope.DELETE
-            case "GET":
-                return AuthorizationScope.READ if resolved_url.id else BundleService._query_scope(query)
-            case _:
-                return None
-
-    @staticmethod
-    def _query_scope(query: LocalizationListParams | ValidationError | None) -> AuthorizationScope:
-        if isinstance(query, LocalizationListSearchParams) and not query.is_localize_params():
-            return AuthorizationScope.READ
-        return AuthorizationScope.LOCALIZE
-
-    @staticmethod
-    def requires_managing_request(method: str) -> bool:
-        """Whether an entry is a managing operation and so needs a source_id"""
-        return method in ("POST", "DELETE")
 
     @staticmethod
     def validate_localization_bundle_structure(bundle: Bundle[Any]) -> bool:

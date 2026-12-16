@@ -4,8 +4,13 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from app.models.fhir.resources.data import PSEUDONYM_SYSTEM
-from app.models.fhir.resources.localization_list.request import LocalizationListParams, LocalizationListSearchParams
+from app.models.fhir.resources.data import DEVICE_SYSTEM, PSEUDONYM_SYSTEM
+from app.models.fhir.resources.localization_list.request import (
+    LocalizationListParams,
+    LocalizationListSearchParams,
+    LocalizeSearch,
+    OwnRegistrationsSearch,
+)
 from app.models.pseudonym import OprfPseudonym
 from app.services.exceptions import PseudonymError
 from tests.conftest import TEST_PSEUDONYM_TOKEN
@@ -24,6 +29,42 @@ def test_existing_subject_normalization_is_preserved(value: str | None) -> None:
     data = {} if value is None else {"subject:identifier": value}
 
     assert LocalizationListParams.model_validate(data).subject is None
+
+
+@pytest.mark.parametrize("source", [None, "", f"{DEVICE_SYSTEM}|"])
+def test_paged_subject_search_without_an_effective_source_localizes(source: str | None) -> None:
+    params = LocalizationListSearchParams.model_validate(
+        {"subject:identifier": TEST_PSEUDONYM_TOKEN, "source:identifier": source, "_count": "1", "_offset": "2"}
+    )
+
+    search = params.to_search()
+    assert isinstance(search, LocalizeSearch)
+    assert search.subject == OprfPseudonym(pseudonym="JWE", oprf_key="BF")
+    assert (search.count, search.offset) == (1, 2)
+
+
+def test_localization_requires_a_subject() -> None:
+    with pytest.raises(ValidationError, match="subject"):
+        LocalizeSearch(subject=None, count=None, offset=0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {},
+        {"_count": "2"},
+        {"subject:identifier": ""},
+        {"subject:identifier": f"{PSEUDONYM_SYSTEM}|"},
+        {"source:identifier": "SRC-001"},
+        {"subject:identifier": TEST_PSEUDONYM_TOKEN, "source:identifier": "SRC-001"},
+    ],
+)
+def test_search_for_own_registrations(query: dict[str, str]) -> None:
+    params = LocalizationListSearchParams.model_validate(query)
+
+    search = params.to_search()
+    assert isinstance(search, OwnRegistrationsSearch)
+    assert (search.subject, search.source) == (params.subject, params.source)
 
 
 @pytest.mark.parametrize(
