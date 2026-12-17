@@ -150,17 +150,19 @@ def mock_key_info() -> KeyInfoEntity:
     return KeyInfoEntity(label="label-1", mechanism="AES_CBC", active=True)
 
 
-@pytest.fixture
-def organization_for() -> OrganizationFor:
+@pytest.fixture(params=["prefixed", "bare"], ids=["org-prefixed", "org-bare"])
+def organization_for(request: pytest.FixtureRequest) -> OrganizationFor:
     """
     An unsaved active organization per URA number, the same one for every call within a test. It is stored together
-    with the first referral that is linked to it.
+    with the first referral that is linked to it. Every test runs once with an external_id of ura:<URA> and once
+    with the bare URA number, as an nvi-beheer-api that stores bare identifiers writes it.
     """
     organizations: dict[str, OrganizationEntity] = {}
 
     def get(ura_number: str) -> OrganizationEntity:
         if ura_number not in organizations:
-            organizations[ura_number] = OrganizationEntity(id=uuid4(), external_id=ura_external_id(ura_number))
+            external_id = ura_external_id(ura_number) if request.param == "prefixed" else ura_number
+            organizations[ura_number] = OrganizationEntity(id=uuid4(), external_id=external_id)
         return organizations[ura_number]
 
     return get
