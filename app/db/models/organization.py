@@ -32,6 +32,6 @@ class OrganizationEntity(Base):
     @property
     def ura_number(self) -> str:
         """
-        The external_id is always a URA number prefixed with its type (ura:<URA>).
+        The URA number: the external_id is ura:<URA>, or the bare URA number when the nvi-beheer-api stored it bare.
         """
         return self.external_id.removeprefix(URA_PREFIX)
