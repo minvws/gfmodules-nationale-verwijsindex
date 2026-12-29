@@ -34,7 +34,7 @@ This interface is used in the following processes:
 ## Authentication
 
 Localization requires OAuth 2.0 and mTLS. See
-[docs/interface-definitions/authorization.md](docs/interface-definitions/authorization.md).
+[docs/interface-definitions/authorization.md](authorization.md).
 
 ## Endpoints
 
