@@ -2,10 +2,9 @@ from collections.abc import Sequence
 
 from sqlalchemy import select
 
-from nvi_beheer.db.decorator import repository
 from nvi_beheer.db.models.scope import ScopeEntity
-from nvi_beheer.db.repository.base import RepositoryBase
 from nvi_beheer.models.scopes import AuthorizationScope
+from nvi_shared.db import RepositoryBase, repository
 
 
 @repository(ScopeEntity)

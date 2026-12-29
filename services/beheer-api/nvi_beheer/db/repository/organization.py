@@ -6,19 +6,18 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import QueryableAttribute, selectinload
 
-from nvi_beheer.db.decorator import repository
 from nvi_beheer.db.models.base import CommonColumns
 from nvi_beheer.db.models.certificate import CertificateEntity
 from nvi_beheer.db.models.client import ClientEntity
 from nvi_beheer.db.models.organization import OrganizationEntity
 from nvi_beheer.db.models.source import SourceEntity
-from nvi_beheer.db.repository.base import RepositoryBase
 from nvi_beheer.db.repository.contexts.organization_context import (
     OrganizationClientQueryContext,
     OrganizationQueryContext,
 )
 from nvi_beheer.db.repository.filters import HasConditions, any_matching, conditions_of, narrowed, not_deleted
 from nvi_beheer.models.external_id import UraExternalId
+from nvi_shared.db import RepositoryBase, repository
 
 
 @repository(OrganizationEntity)

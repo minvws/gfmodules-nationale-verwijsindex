@@ -5,10 +5,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from nvi_beheer.db.decorator import repository
 from nvi_beheer.db.models.source import SourceEntity
-from nvi_beheer.db.repository.base import RepositoryBase
 from nvi_beheer.db.repository.contexts.source_context import SourceQueryContext
+from nvi_shared.db import RepositoryBase, repository
 
 
 @repository(SourceEntity)

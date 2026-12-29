@@ -3,6 +3,8 @@ import logging
 from gfmodules.logging import ContextField, DefaultEventCatalogue, LogEvent, LoggingStreams
 from gfmodules.logging.context import sanitize_free_text
 
+from nvi_shared.db import DatabaseEvents
+
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
 
@@ -36,7 +38,7 @@ _RESOLVE = ("client_id", "represented_organization_identifier", "certificate_org
 _REFUSAL = ("error_reason", "status_code")
 
 
-class Log(_Base):
+class Log(DatabaseEvents, _Base):
     context_fields = (ACTOR, ORGANIZATION)
 
     SYS_APP_STARTED = _Base.SYS_APP_STARTED.with_id("100601")
@@ -53,26 +55,6 @@ class Log(_Base):
         logging.ERROR,
         (_APP, _SIEM),
         {_APP: ("component", "status", "error_detail"), _SIEM: ("component", "status")},
-    )
-    SYS_DB_CONNECTION_FAILED = LogEvent(
-        "100603",
-        logging.ERROR,
-        (_APP, _SIEM),
-        {_APP: ("error_type", "retry_attempt", "backoff_seconds"), _SIEM: ("error_type",)},
-    )
-    SYS_DB_SCHEMA_ERROR = LogEvent(
-        "100605",
-        logging.ERROR,
-        (_APP,),
-        {
-            _APP: ("exception_type", "table", "column", "value_length", "column_limit"),
-        },
-    )
-    SYS_DB_OPERATION_FAILED = LogEvent(
-        "100626",
-        logging.WARNING,
-        (_APP,),
-        {_APP: ("exception_type", "table", "constraint")},
     )
 
     ORGANIZATION_CREATED = _app_and_siem("100607", _ORGANIZATION)

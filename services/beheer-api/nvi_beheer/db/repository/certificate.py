@@ -5,12 +5,11 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from nvi_beheer.db.decorator import repository
 from nvi_beheer.db.models.certificate import CertificateEntity
 from nvi_beheer.db.models.client import ClientEntity
 from nvi_beheer.db.models.organization import OrganizationEntity
-from nvi_beheer.db.repository.base import RepositoryBase
 from nvi_beheer.db.repository.contexts.certificate_context import CertificateQueryContext
+from nvi_shared.db import RepositoryBase, repository
 
 
 class CertificateIndexLookup(NamedTuple):
