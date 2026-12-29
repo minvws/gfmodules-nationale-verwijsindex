@@ -1,1 +1,0 @@
-ALTER TABLE referrals ALTER COLUMN data_domain DROP NOT NULL;
