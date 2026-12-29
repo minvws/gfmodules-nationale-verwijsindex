@@ -41,27 +41,19 @@ class PseudonymService:
         logger.debug("Decrypting OPRF JWE")
 
         try:
-            expected_types = (
-                {"JWT"} if self._verifier is not None else {"application/json"}
-            )
-            payload = self._crypto_service.decrypt_jwe_payload(
-                oprf_jwe, expected_content_types=expected_types
-            )
+            expected_types = {"JWT"} if self._verifier is not None else {"application/json"}
+            payload = self._crypto_service.decrypt_jwe_payload(oprf_jwe, expected_content_types=expected_types)
             if self._verifier is not None:
                 try:
                     token = payload.decode("ascii")
                 except UnicodeDecodeError:
-                    raise InvalidSignedPseudonymError(
-                        "Signed pseudonym is not ASCII encoded"
-                    ) from None
+                    raise InvalidSignedPseudonymError("Signed pseudonym is not ASCII encoded") from None
                 jwe_data = self._verifier.verify(token)
             else:
                 try:
                     jwe_data = json.loads(payload.decode("utf-8"))
                 except (ValueError, UnicodeDecodeError):
-                    raise InvalidJweError(
-                        "Decrypted pseudonym is not valid UTF-8 JSON"
-                    ) from None
+                    raise InvalidJweError("Decrypted pseudonym is not valid UTF-8 JSON") from None
         except CryptoError as e:
             gflog.emit(
                 logger,
@@ -79,9 +71,7 @@ class PseudonymService:
                 "OPRF exchange failed: invalid JWE subject",
                 fields={"error_type": "invalid_subject"},
             )
-            raise InvalidJweError(
-                "JWE is invalid: subject does not start with pseudonym:eval:"
-            )
+            raise InvalidJweError("JWE is invalid: subject does not start with pseudonym:eval:")
 
         try:
             encoded_subject = subject.removeprefix("pseudonym:eval:")
@@ -120,9 +110,7 @@ class PseudonymService:
 
         iv = hmac_hash[:16]
         logger.debug("encrypting pseudonym")
-        encrypted_data = self._crypto_service.encrypt_aes(
-            data=pseudonym, iv=iv, label=label, mechanism=mechanism
-        )
+        encrypted_data = self._crypto_service.encrypt_aes(data=pseudonym, iv=iv, label=label, mechanism=mechanism)
         logger.debug("Pseudonym encrypted successfully")
 
         return PseudonymResponse(

@@ -83,18 +83,14 @@ class PseudonymJwksService:
         except Exception:  # noqa: BLE001 - normalize all external fetch/import failures
             raise JwksUnavailableError("Could not retrieve or parse JWKS") from None
 
-        return _CachedJwks(
-            keys=keys, expires_at=received_monotonic + JWKS_CACHE_TTL_SECONDS
-        )
+        return _CachedJwks(keys=keys, expires_at=received_monotonic + JWKS_CACHE_TTL_SECONDS)
 
     def get_key(self, kid: str) -> jwk.JWK:
         keys = self.get_keys()
         try:
             selected = keys.get_key(kid)
             if selected is None:
-                raise InvalidSignedPseudonymError(
-                    "JWS signing key is not present in JWKS"
-                )
+                raise InvalidSignedPseudonymError("JWS signing key is not present in JWKS")
             if (
                 selected.get("kty") != EXPECTED_KTY
                 or selected.get("use") != EXPECTED_USE
@@ -110,10 +106,7 @@ class PseudonymJwksService:
                 ):
                     raise ValueError("Key does not permit verification")
             public_key = selected.get_op_key(EXPECTED_OPERATION)
-            if (
-                not isinstance(public_key, RSAPublicKey)
-                or public_key.key_size < EXPECTED_MINIMUM_KEY_SIZE
-            ):
+            if not isinstance(public_key, RSAPublicKey) or public_key.key_size < EXPECTED_MINIMUM_KEY_SIZE:
                 raise ValueError("RSA signing key too small")
             return selected
         except InvalidSignedPseudonymError:
@@ -122,6 +115,4 @@ class PseudonymJwksService:
             with self._lock:
                 if self._cache is not None and self._cache.keys is keys:
                     self._cache = None
-            raise JwksUnavailableError(
-                "JWKS signing key is invalid or unsuitable"
-            ) from None
+            raise JwksUnavailableError("JWKS signing key is invalid or unsuitable") from None

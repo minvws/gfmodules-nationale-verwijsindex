@@ -23,10 +23,7 @@ FEATURES: list[Feature] = [
         info=FeatureInfo(
             id="pseudonym_processing",
             title="Pseudonym processing",
-            description=(
-                "Decrypt a JWE from the NVI, unblind the pseudonym and encrypt it "
-                "with an IV"
-            ),
+            description=("Decrypt a JWE from the NVI, unblind the pseudonym and encrypt it with an IV"),
         ),
         enabled=lambda _: True,
     ),

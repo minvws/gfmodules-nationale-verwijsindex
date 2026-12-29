@@ -86,8 +86,7 @@ def index() -> Response:
                                 "id": "pseudonym_processing",
                                 "title": "Pseudonym processing",
                                 "description": (
-                                    "Decrypt a JWE from the NVI, unblind the "
-                                    "pseudonym and encrypt it with an IV"
+                                    "Decrypt a JWE from the NVI, unblind the pseudonym and encrypt it with an IV"
                                 ),
                             }
                         ],
@@ -113,7 +112,5 @@ def version_json() -> JSONResponse:
             content={"detail": "Version info could not be loaded."},
         )
 
-    content["features"] = [
-        feature.model_dump() for feature in enabled_features(get_config())
-    ]
+    content["features"] = [feature.model_dump() for feature in enabled_features(get_config())]
     return JSONResponse(status_code=200, content=content)

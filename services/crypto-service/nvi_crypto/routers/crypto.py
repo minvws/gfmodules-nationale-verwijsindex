@@ -32,9 +32,7 @@ def _crypto_error_response(error: CryptoError) -> JSONResponse:
         )
     else:
         logger.warning("Crypto request rejected", exc_info=error)
-    return JSONResponse(
-        content={"error": error.error_message}, status_code=error.status_code
-    )
+    return JSONResponse(content={"error": error.error_message}, status_code=error.status_code)
 
 
 @test_router.get("/public_key/{key_id}", summary="Return the NVI public key as PEM")
@@ -57,9 +55,7 @@ def public_key(
 )
 def process(
     data: Annotated[PseudonymRequest, Body()],
-    pseudonym_service: Annotated[
-        PseudonymService, Depends(container.get_pseudonym_service)
-    ],
+    pseudonym_service: Annotated[PseudonymService, Depends(container.get_pseudonym_service)],
 ) -> JSONResponse:
     try:
         pseudonym = pseudonym_service.decrypt_and_unblind(data.jwe, data.blind_factor)

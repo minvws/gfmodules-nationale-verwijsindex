@@ -43,25 +43,19 @@ class CryptoService(ABC):
         """
 
     @abstractmethod
-    def encrypt_aes(
-        self, data: bytes, iv: bytes, label: str, mechanism: Pkc11Mechanism
-    ) -> str:
+    def encrypt_aes(self, data: bytes, iv: bytes, label: str, mechanism: Pkc11Mechanism) -> str:
         """
         Encrypts a piece of data in combination with an iv.
         """
 
     @abstractmethod
-    def decrypt_aes(
-        self, data: str, iv: str, label: str, mechanism: Pkc11Mechanism
-    ) -> str:
+    def decrypt_aes(self, data: str, iv: str, label: str, mechanism: Pkc11Mechanism) -> str:
         """
         Decrypts a piece of data with a give IV. Function expects the params
         to be already encoded.
         """
 
-    def decrypt_jwe_payload(
-        self, jwe_token: str, expected_content_types: Collection[str]
-    ) -> bytes:
+    def decrypt_jwe_payload(self, jwe_token: str, expected_content_types: Collection[str]) -> bytes:
         """
         Validate the JWE header and return its decrypted plaintext bytes.
         The content type must be a string in the allowed set.
@@ -76,10 +70,7 @@ class CryptoService(ABC):
             if not isinstance(kid, str) or not kid:
                 raise InvalidJweError("JWE header is missing a valid key ID")
             content_type = header.get("cty")
-            if (
-                not isinstance(content_type, str)
-                or content_type not in expected_content_types
-            ):
+            if not isinstance(content_type, str) or content_type not in expected_content_types:
                 raise InvalidJweError("JWE does not have the expected content type")
 
             return self.decrypt_jwe(jwe_token, kid)

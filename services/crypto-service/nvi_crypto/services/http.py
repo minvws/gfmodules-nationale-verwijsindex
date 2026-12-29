@@ -33,16 +33,10 @@ class HttpService:
         form_data: dict[str, Any] | None = None,
     ) -> Response:
         try:
-            cert = (
-                (self._mtls_cert, self._mtls_key)
-                if self._mtls_cert and self._mtls_key
-                else self._mtls_cert
-            )
+            cert = (self._mtls_cert, self._mtls_key) if self._mtls_cert and self._mtls_key else self._mtls_cert
 
             if data is not None and form_data is not None:
-                raise ValueError(
-                    "Cannot provide both 'data' and 'form_data' in the same request."
-                )
+                raise ValueError("Cannot provide both 'data' and 'form_data' in the same request.")
 
             data_args = {}
             if form_data is not None:

@@ -102,9 +102,7 @@ class ConfigPseudonym(BaseModel):
             and (self.cert_path or isinstance(self.verify_ca, str))
         ):
             raise ValueError("TLS settings require an HTTPS JWKS URL")
-        if self.signing_expected and not all(
-            (self.jwks_url, self.expected_issuer, self.expected_audience)
-        ):
+        if self.signing_expected and not all((self.jwks_url, self.expected_issuer, self.expected_audience)):
             raise ValueError("Signing settings require JWKS URL, issuer and audience")
         return self
 
@@ -139,12 +137,8 @@ class ConfigStats(BaseModel):
 
 
 class ConfigLogging(GFConfigLogging):
-    _split_console_streams = field_validator("console_streams", mode="before")(
-        split_comma_separated()
-    )
-    _split_syslog_streams = field_validator("syslog_streams", mode="before")(
-        split_comma_separated()
-    )
+    _split_console_streams = field_validator("console_streams", mode="before")(split_comma_separated())
+    _split_syslog_streams = field_validator("syslog_streams", mode="before")(split_comma_separated())
 
 
 class ConfigUvicorn(BaseModel):

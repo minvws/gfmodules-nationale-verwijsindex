@@ -42,12 +42,8 @@ def get_uvicorn_params() -> dict[str, Any]:
         and config.uvicorn.ssl_cert_file is not None
         and config.uvicorn.ssl_key_file is not None
     ):
-        kwargs["ssl_keyfile"] = (
-            config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_key_file
-        )
-        kwargs["ssl_certfile"] = (
-            config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_cert_file
-        )
+        kwargs["ssl_keyfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_key_file
+        kwargs["ssl_certfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_cert_file
     return kwargs
 
 
@@ -135,9 +131,7 @@ def setup_fastapi() -> FastAPI:
         fastapi.include_router(router)
 
     if config.stats.enabled:
-        fastapi.add_middleware(
-            StatsdMiddleware, module_name=config.stats.module_name or "default"
-        )
+        fastapi.add_middleware(StatsdMiddleware, module_name=config.stats.module_name or "default")
 
     fastapi.add_middleware(RequestContextMiddleware)
 

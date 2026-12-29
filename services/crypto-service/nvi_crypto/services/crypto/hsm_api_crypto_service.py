@@ -136,9 +136,7 @@ class HsmApiCryptoService(CryptoService):
         except (KeyError, TypeError, JSONDecodeError):
             raise CryptoError(f"Unexpected HMAC response: {r.text}")
 
-    def _rsa_oaep_unwrap(
-        self, key_id: str, encrypted_key: bytes, hash_method: str
-    ) -> bytes:
+    def _rsa_oaep_unwrap(self, key_id: str, encrypted_key: bytes, hash_method: str) -> bytes:
         logger.debug("Unwrapping CEK with RSA-OAEP using key %s", key_id)
         r = self._http.do_request(
             "POST",
@@ -159,9 +157,7 @@ class HsmApiCryptoService(CryptoService):
         except (KeyError, TypeError, JSONDecodeError):
             raise CryptoError(f"Unexpected decrypt response: {r.text}")
 
-    def encrypt_aes(
-        self, data: bytes, iv: bytes, label: str, mechanism: Pkc11Mechanism
-    ) -> str:
+    def encrypt_aes(self, data: bytes, iv: bytes, label: str, mechanism: Pkc11Mechanism) -> str:
         if len(iv) != 16:
             raise CryptoError("IV for AES_CBC must be 16 bytes length")
 
@@ -187,9 +183,7 @@ class HsmApiCryptoService(CryptoService):
         except (KeyError, TypeError, JSONDecodeError) as e:
             raise CryptoError(f"Unexpected encrypt response: {e}")
 
-    def decrypt_aes(
-        self, data: str, iv: str, label: str, mechanism: Pkc11Mechanism
-    ) -> str:
+    def decrypt_aes(self, data: str, iv: str, label: str, mechanism: Pkc11Mechanism) -> str:
         if len(iv) != 16:
             raise CryptoError("IV for AES_CBC must be 16 bytes length")
         r = self._http.do_request(
