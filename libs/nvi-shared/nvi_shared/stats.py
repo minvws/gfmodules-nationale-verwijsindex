@@ -7,7 +7,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
 
-from nvi_crypto.config import ConfigStats
+from nvi_shared.config import ConfigStats
 
 
 class Stats:
@@ -26,16 +26,16 @@ class Stats:
 
 class NoopStats(Stats):
     def timing(self, key: str, value: int) -> None:
-        """Empty method due to NoopStats implementation"""
+        pass
 
     def inc(self, key: str, count: int = 1, rate: int = 1) -> None:
-        """Empty method due to NoopStats implementation"""
+        pass
 
     def dec(self, key: str, count: int = 1, rate: int = 1) -> None:
-        """Empty method due to NoopStats implementation"""
+        pass
 
     def gauge(self, key: str, value: int, delta: bool = False) -> None:
-        """Empty method due to NoopStats implementation"""
+        pass
 
 
 class Statsd(Stats):
@@ -74,10 +74,6 @@ def get_stats() -> Stats:
 
 
 class StatsdMiddleware(BaseHTTPMiddleware):
-    """
-    Middleware to record request info and response time for each request
-    """
-
     def __init__(self, app: ASGIApp, module_name: str):
         super().__init__(app)
         self.module_name = module_name

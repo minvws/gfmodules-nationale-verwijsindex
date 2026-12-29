@@ -9,7 +9,7 @@ from pydantic import SecretStr
 
 from nvi.application import setup_fastapi
 from nvi.auth import get_auth_ctx
-from nvi.config import ConfigDatabase, set_config
+from nvi.config import set_config
 from nvi.db.db import Database
 from nvi.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
 from nvi.dependencies import (
@@ -30,6 +30,7 @@ from nvi.services.key_info import KeyInfoService
 from nvi.services.pseudonym_referral_service import PseudonymReferralService
 from nvi.services.pseudonym_resolver import PseudonymResolver
 from nvi.services.referral_service import ReferralService
+from nvi_shared.config import ConfigDatabase
 from tests.conftest import register_organizations
 from tests.test_config import get_test_config
 

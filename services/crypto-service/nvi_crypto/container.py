@@ -7,10 +7,10 @@ from nvi_crypto.config import get_config
 from nvi_crypto.services.crypto.crypto_service import CryptoService
 from nvi_crypto.services.crypto.hsm_api_crypto_service import HsmApiCryptoService
 from nvi_crypto.services.crypto.mock_crypto_service import MockCryptoService
-from nvi_crypto.services.http import HttpService
 from nvi_crypto.services.pseudonym_jwks import PseudonymJwksService
 from nvi_crypto.services.pseudonym_jwt import PseudonymJwtVerifier
 from nvi_crypto.services.pseudonym_service import PseudonymService
+from nvi_shared.http import HttpService
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,8 @@ def container_config(binder: inject.Binder) -> None:
             mtls_cert=config.hsm_api.cert_path,
             mtls_key=config.hsm_api.key_path,
             verify_ca=config.hsm_api.verify_ca,
+            raise_for_status=False,
+            allow_redirects=False,
         )
         crypto_service = HsmApiCryptoService(
             http,

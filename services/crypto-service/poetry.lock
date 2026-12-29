@@ -1468,6 +1468,36 @@ files = [
 ]
 
 [[package]]
+name = "nvi-shared"
+version = "0.1.0"
+description = "Code shared by the NVI services"
+optional = false
+python-versions = "^3.14"
+groups = ["main"]
+files = []
+develop = true
+
+[package.dependencies]
+fastapi = ">=0.136.3,<0.167.0"
+gfmodules-python-logging-library = {git = "https://github.com/minvws/gfmodules-python-logging-library", tag = "v0.9.0", extras = ["fastapi"]}
+opentelemetry-exporter-otlp-proto-grpc = {version = "^1.45.2", optional = true}
+opentelemetry-instrumentation-fastapi = {version = "^0.66b2", optional = true}
+opentelemetry-instrumentation-requests = {version = "^0.66b2", optional = true}
+opentelemetry-sdk = {version = "^1.45.2", optional = true}
+pydantic = "^2.13.0"
+requests = "^2.33.1"
+statsd = {version = "^4.0.1", optional = true}
+
+[package.extras]
+db = ["psycopg[binary,pool] (>=3.3.2,<4.0.0)", "sqlalchemy (>=2.0.49,<3.0.0)"]
+stats = ["statsd (>=4.0.1,<5.0.0)"]
+tracing = ["opentelemetry-exporter-otlp-proto-grpc (>=1.45.2,<2.0.0)", "opentelemetry-instrumentation-fastapi (>=0.66b2,<0.67)", "opentelemetry-instrumentation-requests (>=0.66b2,<0.67)", "opentelemetry-sdk (>=1.45.2,<2.0.0)"]
+
+[package.source]
+type = "directory"
+url = "../../libs/nvi-shared"
+
+[[package]]
 name = "opentelemetry-api"
 version = "1.45.2"
 description = "OpenTelemetry Python API"
@@ -3119,4 +3149,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.14"
-content-hash = "e97fe49a68851bdab9e087226d4e267c62d6ba33067b9bb952e91c3389408b97"
+content-hash = "9166f3d79604397b62cc3e79823f105208ce5ec3e2baa944a4fd8ea0351e495f"

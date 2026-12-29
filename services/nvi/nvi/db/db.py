@@ -4,9 +4,9 @@ from sqlalchemy import StaticPool, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from nvi.config import ConfigDatabase
 from nvi.db.models.base import Base
 from nvi.db.session import DbSession
+from nvi_shared.config import ConfigDatabase
 
 logger = logging.getLogger(__name__)
 

@@ -11,12 +11,11 @@ exclude = ["nvi/debug"]
 
 [tool.poetry.dependencies]
 python = "^3.14"
+nvi-shared = { path = "../../libs/nvi-shared", develop = true, extras = ["db"] }
 uvicorn = "0.56.0"
 fastapi = ">=0.136.3,<0.167.0"
 pydantic-settings = "^2.13.0"
 inject = "^5.3.0"
-sqlalchemy = "^2.0.46"
-psycopg = { extras = ["binary", "pool"], version = "^3.3.2" }
 opentelemetry-sdk = "^1.45.1"
 opentelemetry-exporter-otlp-proto-grpc = "^1.45.1"
 requests = "^2.32.5"

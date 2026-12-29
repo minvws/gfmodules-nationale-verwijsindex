@@ -11,7 +11,7 @@ from requests.exceptions import Timeout
 from nvi_crypto.data import Pkc11Mechanism
 from nvi_crypto.exceptions.exception import CryptoError, InvalidJweError, KeyNotFoundError
 from nvi_crypto.services.crypto.crypto_service import CryptoService
-from nvi_crypto.services.http import HttpService
+from nvi_shared.http import HttpService
 
 logger = logging.getLogger(__name__)
 

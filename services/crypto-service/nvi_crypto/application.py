@@ -1,10 +1,6 @@
-import json
 import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
-from typing import Any
 
 import gfmodules.logging as gflog
 import urllib3
@@ -17,38 +13,22 @@ from gfmodules.logging.middleware import (
     restore_request_context,
 )
 
-from nvi_crypto.config import _ENVIRONMENT_CONFIG_PATH_NAME, _PATH, get_config
+from nvi_crypto.config import get_config
 from nvi_crypto.logging.events import Log
 from nvi_crypto.routers.crypto import router as crypto_router
 from nvi_crypto.routers.crypto import test_router as crypto_test_router
 from nvi_crypto.routers.default import router as default_router
 from nvi_crypto.routers.health import router as health_router
-from nvi_crypto.stats import StatsdMiddleware
+from nvi_crypto.version import VERSION_PATH
+from nvi_shared.config import config_path
+from nvi_shared.server import read_version, uvicorn_params
+from nvi_shared.stats import StatsdMiddleware
 
 logger = logging.getLogger(__name__)
 
 
-def get_uvicorn_params() -> dict[str, Any]:
-    config = get_config()
-
-    kwargs = {
-        "host": config.uvicorn.host,
-        "port": config.uvicorn.port,
-        "reload": config.uvicorn.reload,
-    }
-    if (
-        config.uvicorn.use_ssl
-        and config.uvicorn.ssl_base_dir is not None
-        and config.uvicorn.ssl_cert_file is not None
-        and config.uvicorn.ssl_key_file is not None
-    ):
-        kwargs["ssl_keyfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_key_file
-        kwargs["ssl_certfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_cert_file
-    return kwargs
-
-
 def run() -> None:
-    uvicorn.run("nvi_crypto.application:create_fastapi_app", **get_uvicorn_params())
+    uvicorn.run("nvi_crypto.application:create_fastapi_app", **uvicorn_params(get_config().uvicorn))
 
 
 def create_fastapi_app() -> FastAPI:
@@ -78,23 +58,13 @@ def setup_logging() -> None:
     gflog.configure(config=config.logging, loglevel=config.app.loglevel, catalogue=Log, logger_root="nvi_crypto")
 
 
-def _read_version() -> str:
-    path = Path(__file__).parent.parent / "version.json"
-    try:
-        with open(path, "r") as fh:
-            data = json.load(fh)
-            return str(data.get("version", "unknown"))
-    except (FileNotFoundError, json.JSONDecodeError):
-        return "unknown"
-
-
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     config = get_config()
     async with gflog.lifespan_logging(
         logger,
-        version=_read_version(),
-        config_path=os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME, _PATH),
+        version=read_version(VERSION_PATH),
+        config_path=config_path(),
         started_fields={
             "mock_hsm": config.hsm_api.mock,
             "telemetry_enabled": config.telemetry.enabled,

@@ -1,13 +1,5 @@
-from nvi_crypto.config import (
-    Config,
-    ConfigApp,
-    ConfigHsmApi,
-    ConfigLogging,
-    ConfigPseudonym,
-    ConfigStats,
-    ConfigTelemetry,
-    ConfigUvicorn,
-)
+from nvi_crypto.config import Config, ConfigApp, ConfigHsmApi, ConfigPseudonym, ConfigUvicorn
+from nvi_shared.config import ConfigLogging, ConfigStats, ConfigTracing
 
 
 def get_test_config() -> Config:
@@ -17,7 +9,7 @@ def get_test_config() -> Config:
             allowed_jwe_key_ids=["sk"],
         ),
         uvicorn=ConfigUvicorn(),
-        telemetry=ConfigTelemetry(),
+        telemetry=ConfigTracing(),
         stats=ConfigStats(),
         hsm_api=ConfigHsmApi(mock=True, url="https://hsm.test", module="m", slot="s"),
         logging=ConfigLogging(),

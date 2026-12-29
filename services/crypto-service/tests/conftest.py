@@ -1,6 +1,5 @@
 from collections.abc import Generator, Iterator
 from typing import Any
-from unittest.mock import MagicMock
 
 import gfmodules.logging as gflog
 import pytest
@@ -12,9 +11,6 @@ from nvi_crypto.config import (
     Config,
 )
 from nvi_crypto.logging.events import Log
-from nvi_crypto.services.crypto.crypto_service import CryptoService
-from nvi_crypto.services.http import HttpService
-from nvi_crypto.services.pseudonym_service import PseudonymService
 from tests.test_config import get_test_config
 
 config_module._CONFIG = get_test_config()
@@ -35,32 +31,6 @@ def logging_catalogue() -> Generator[None, Any, None]:
         reset_for_tests()
 
 
-@pytest.fixture
-def mock_url() -> str:
-    return "https://example.com/test"
-
-
-@pytest.fixture
-def http_service(mock_url: str) -> HttpService:
-    return HttpService(
-        endpoint=mock_url,
-        timeout=10,
-        mtls_cert=None,
-        mtls_key=None,
-        verify_ca=False,
-    )
-
-
-@pytest.fixture
-def crypto_mock() -> MagicMock:
-    return MagicMock(spec=CryptoService)
-
-
-@pytest.fixture
-def pseudonym_mock() -> MagicMock:
-    return MagicMock(spec=PseudonymService)
-
-
 @pytest.fixture(autouse=True)
 def use_config() -> Iterator[Config]:
     previous = config_module._CONFIG
@@ -69,13 +39,3 @@ def use_config() -> Iterator[Config]:
         yield config_module._CONFIG
     finally:
         config_module._CONFIG = previous
-
-
-@pytest.fixture
-def http_mock() -> MagicMock:
-    return MagicMock(spec=HttpService)
-
-
-@pytest.fixture
-def crypto_service_mock() -> MagicMock:
-    return MagicMock(spec=CryptoService)

@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from nvi_beheer.application import setup_fastapi
-from nvi_beheer.config import ConfigDatabase, set_config
+from nvi_beheer.config import set_config
 from nvi_beheer.container import (
     get_client_certificate_service,
     get_client_service,
@@ -47,6 +47,7 @@ from nvi_beheer.services.scopes.client_scopes import ClientScopesService
 from nvi_beheer.services.scopes.org_scopes import OrganizationScopesService
 from nvi_beheer.services.source.client_source import ClientSourceService
 from nvi_beheer.services.source.organization_source import OrganizationSourceService
+from nvi_shared.config import ConfigDatabase
 from tests.test_config import get_test_config
 
 TEST_OIN = ExternalId("oin:00000099000000001000")

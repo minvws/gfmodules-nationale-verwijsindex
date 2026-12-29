@@ -6,7 +6,7 @@ from requests.exceptions import ConnectionError, HTTPError, Timeout
 from nvi.config import ConfigCryptoServiceApi
 from nvi.models.pseudonym import OprfPseudonym, PseudonymResponse
 from nvi.services.exceptions import CryptoServiceError, PseudonymExchangeError
-from nvi.services.http import HttpService
+from nvi_shared.http import HttpService
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,8 @@ class CryptoServiceApiClient:
             mtls_cert=config.mtls_cert,
             mtls_key=config.mtls_key,
             verify_ca=config.verify_ca,
+            raise_for_status=True,
+            allow_redirects=True,
         )
 
     def exchange(self, pseudonym: OprfPseudonym, label: str, mechanism: str) -> PseudonymResponse:

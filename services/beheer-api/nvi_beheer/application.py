@@ -1,9 +1,6 @@
-import json
 import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
 import gfmodules.logging as gflog
@@ -17,13 +14,8 @@ from gfmodules.logging.exceptions import log_unhandled_exception
 from gfmodules.logging.middleware import RequestContextMiddleware, restore_request_context
 
 from nvi_beheer import container
-from nvi_beheer.config import (
-    _ENVIRONMENT_CONFIG_PATH_NAME,
-    _PATH,
-    get_config,
-)
+from nvi_beheer.config import get_config
 from nvi_beheer.logging.events import Log
-from nvi_beheer.middleware.stats import StatsdMiddleware
 from nvi_beheer.routers.clients.certificate import router as client_certificate_router
 from nvi_beheer.routers.clients.client import router as client_router
 from nvi_beheer.routers.clients.resolve import router as resolve_router
@@ -37,6 +29,10 @@ from nvi_beheer.routers.organizations.organization import router as organization
 from nvi_beheer.routers.organizations.scopes import router as organization_scopes_router
 from nvi_beheer.routers.organizations.source import router as organization_source_router
 from nvi_beheer.routers.scopes import router as scopes_router
+from nvi_beheer.version import VERSION_PATH
+from nvi_shared.config import config_path
+from nvi_shared.server import read_version, uvicorn_params
+from nvi_shared.stats import StatsdMiddleware
 
 logger = logging.getLogger(__name__)
 
@@ -57,39 +53,13 @@ def request_validation_exception_handler(
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors())})
 
 
-def get_uvicorn_params() -> dict[str, Any]:
-    config = get_config()
-
-    kwargs = {
-        "host": config.uvicorn.host,
-        "port": config.uvicorn.port,
-        "reload": config.uvicorn.reload,
-        "reload_delay": config.uvicorn.reload_delay,
-        "reload_dirs": config.uvicorn.reload_dirs,
-        "factory": True,
-    }
-    if (
-        config.uvicorn.use_ssl
-        and config.uvicorn.ssl_base_dir is not None
-        and config.uvicorn.ssl_cert_file is not None
-        and config.uvicorn.ssl_key_file is not None
-    ):
-        kwargs["ssl_keyfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_key_file
-        kwargs["ssl_certfile"] = config.uvicorn.ssl_base_dir + "/" + config.uvicorn.ssl_cert_file
-    return kwargs
-
-
 def api_key_headers(document_gf_headers: bool) -> list[Any]:
-    headers = []
-    if document_gf_headers:
-        headers = [
-            "x-gf-act-cn",
-        ]
+    headers = ["x-gf-act-cn"] if document_gf_headers else []
     return [Security(APIKeyHeader(name=header, scheme_name=header, auto_error=False)) for header in headers]
 
 
 def run() -> None:
-    uvicorn.run("nvi_beheer.application:create_fastapi_app", **get_uvicorn_params())
+    uvicorn.run("nvi_beheer.application:create_fastapi_app", **uvicorn_params(get_config().uvicorn))
 
 
 def application_init() -> None:
@@ -124,22 +94,12 @@ def setup_logging() -> None:
     )
 
 
-def _read_version() -> str:
-    path = Path(__file__).parent.parent / "version.json"
-    try:
-        with open(path, "r") as fh:
-            data = json.load(fh)
-            return str(data.get("version", "unknown"))
-    except (FileNotFoundError, json.JSONDecodeError):
-        return "unknown"
-
-
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with gflog.lifespan_logging(
         logger,
-        version=_read_version(),
-        config_path=os.environ.get(_ENVIRONMENT_CONFIG_PATH_NAME, _PATH),
+        version=read_version(VERSION_PATH),
+        config_path=config_path(),
     ):
         yield
 

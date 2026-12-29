@@ -1,24 +1,7 @@
-from collections.abc import Callable
-from dataclasses import dataclass
+from nvi_beheer.config import Config, get_config
+from nvi_shared.features import Feature, FeatureInfo, select_enabled
 
-from pydantic import BaseModel
-
-from nvi_beheer.config import Config
-
-
-class FeatureInfo(BaseModel):
-    id: str
-    title: str
-    description: str
-
-
-@dataclass(frozen=True)
-class Feature:
-    info: FeatureInfo
-    enabled: Callable[[Config], bool]
-
-
-FEATURES: list[Feature] = [
+FEATURES: list[Feature[Config]] = [
     Feature(
         info=FeatureInfo(
             id="organizations",
@@ -54,5 +37,5 @@ FEATURES: list[Feature] = [
 ]
 
 
-def enabled_features(config: Config) -> list[FeatureInfo]:
-    return [feature.info for feature in FEATURES if feature.enabled(config)]
+def enabled_features() -> list[FeatureInfo]:
+    return select_enabled(FEATURES, get_config())

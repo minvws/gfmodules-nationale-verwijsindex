@@ -9,8 +9,8 @@ from jwcrypto import jwk
 
 from nvi_crypto.config import ConfigPseudonym
 from nvi_crypto.exceptions.exception import InvalidSignedPseudonymError, JwksUnavailableError
-from nvi_crypto.services.http import HttpService
 from nvi_crypto.services.pseudonym_constants import EXPECTED_ALG
+from nvi_shared.http import HttpService
 
 EXPECTED_USE = "sig"
 EXPECTED_KTY = "RSA"
@@ -47,6 +47,8 @@ class PseudonymJwksService:
             mtls_cert=config.cert_path,
             mtls_key=config.key_path,
             verify_ca=config.verify_ca,
+            raise_for_status=False,
+            allow_redirects=False,
         )
         self._cache: _CachedJwks | None = None
         self._lock = threading.Lock()

@@ -1,11 +1,10 @@
-import logging
 from typing import Any, Literal
 
 from gfmodules.logging import correlation_headers
 from requests import HTTPError, Response, request
 from requests.exceptions import ConnectionError, Timeout
 
-logger = logging.getLogger(__name__)
+from nvi_shared.loggers import service_logger
 
 
 class HttpService:
@@ -16,12 +15,16 @@ class HttpService:
         mtls_cert: str | None,
         mtls_key: str | None,
         verify_ca: str | bool,
+        *,
+        raise_for_status: bool,
+        allow_redirects: bool,
     ):
         self._endpoint = endpoint
         self._timeout = timeout
-        self._mtls_cert = mtls_cert
-        self._mtls_key = mtls_key
+        self._cert = (mtls_cert, mtls_key) if mtls_cert and mtls_key else mtls_cert
         self._verify_ca = verify_ca
+        self._raise_for_status = raise_for_status
+        self._allow_redirects = allow_redirects
 
     def do_request(
         self,
@@ -32,42 +35,32 @@ class HttpService:
         headers: dict[str, Any] | None = None,
         form_data: dict[str, Any] | None = None,
     ) -> Response:
+        if data is not None and form_data is not None:
+            raise ValueError("Cannot provide both 'data' and 'form_data' in the same request.")
+
+        logger = service_logger("http")
         try:
-            cert = (self._mtls_cert, self._mtls_key) if self._mtls_cert and self._mtls_key else None
-
-            if data is not None and form_data is not None:
-                raise ValueError("Cannot provide both 'data' and 'form_data' in the same request.")
-
-            data_args = {}
-            if form_data is not None:
-                data_args["data"] = form_data
-            elif data is not None:
-                data_args["json"] = data
-
-            outgoing_headers = dict(headers or {})
-            outgoing_headers.update(correlation_headers())
-
             response = request(
                 method=method,
                 url=f"{self._endpoint}/{sub_route}" if sub_route else self._endpoint,
                 params=params,
-                headers=outgoing_headers,
+                headers={**(headers or {}), **correlation_headers()},
                 timeout=self._timeout,
-                cert=cert,
+                cert=self._cert,
                 verify=self._verify_ca,
-                **data_args,  # type: ignore
+                allow_redirects=self._allow_redirects,
+                json=data,
+                data=form_data,
             )
-
-            response.raise_for_status()
-
+            if self._raise_for_status:
+                response.raise_for_status()
             return response
         except (ConnectionError, Timeout):
             logger.exception("Request failed")
             raise
         except HTTPError as e:
-            status_code = e.response.status_code if e.response is not None else None
-            if status_code is not None and 400 <= status_code < 500:
-                logger.warning("Received client error HTTP status: %s (%s)", status_code, e)
+            if 400 <= e.response.status_code < 500:
+                logger.warning("Received client error HTTP status: %s (%s)", e.response.status_code, e)
             else:
                 logger.exception("HTTP error occurred")
             raise

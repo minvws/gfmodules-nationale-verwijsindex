@@ -10,7 +10,6 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import DataPointT, InMemoryMetricReader, NumberDataPoint
 from pydantic import SecretStr
 
-from nvi.config import ConfigDatabase
 from nvi.db.db import Database
 from nvi.db.models.key_info import KeyInfoEntity
 from nvi.db.models.organization import OrganizationEntity
@@ -39,11 +38,11 @@ from nvi.models.fhir.resources.localization_list.resource import (
 )
 from nvi.models.ura import UraNumber
 from nvi.services.auth.header import AuthHeaderService
-from nvi.services.http import HttpService
 from nvi.services.key_info import KeyInfoService
 from nvi.services.pseudonym_referral_service import PseudonymReferralService
 from nvi.services.pseudonym_resolver import PseudonymResolver
 from nvi.services.referral_service import ReferralService
+from nvi_shared.config import ConfigDatabase
 from tests.test_config import get_test_config
 
 # A url-safe base64 token decoding to {"evaluated_output": "JWE", "blind_factor": "BF"},
@@ -127,18 +126,6 @@ def referral_repository(database: Database) -> ReferralRepository:
 @pytest.fixture
 def key_info_repository(database: Database) -> KeyInfoRepository:
     return KeyInfoRepository(db_session=database.get_db_session())
-
-
-@pytest.fixture
-def http_service() -> HttpService:
-    config = get_test_config()
-    return HttpService(
-        endpoint=config.crypto_service_api.endpoint,
-        timeout=config.crypto_service_api.timeout,
-        mtls_cert=config.crypto_service_api.mtls_cert,
-        mtls_key=config.crypto_service_api.mtls_key,
-        verify_ca=config.crypto_service_api.verify_ca,
-    )
 
 
 @pytest.fixture(scope="session")

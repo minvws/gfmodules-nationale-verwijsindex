@@ -11,19 +11,12 @@ exclude = ["nvi_beheer/debug"]
 
 [tool.poetry.dependencies]
 python = "^3.14"
+nvi-shared = { path = "../../libs/nvi-shared", develop = true, extras = ["db", "stats", "tracing"] }
 uvicorn = "0.56.0"
 fastapi = ">=0.136.3,<0.167.0"
 pydantic-settings = "^2.13.0"
 inject = "^5.3.0"
-sqlalchemy = "^2.0.49"
-psycopg = { extras = ["binary", "pool"], version = "^3.3.2" }
-opentelemetry-sdk = "^1.45.2"
-opentelemetry-exporter-otlp-proto-grpc = "^1.45.2"
-opentelemetry-instrumentation = "^0.66b2"
-opentelemetry-instrumentation-fastapi = "^0.66b2"
-opentelemetry-instrumentation-requests = "^0.66b2"
 requests = "^2.33.1"
-statsd = "^4.0.1"
 cryptography = ">=42.0.0"
 gfmodules-python-logging-library = { git = "https://github.com/minvws/gfmodules-python-logging-library", tag = "v0.9.0", extras = [
     "fastapi",

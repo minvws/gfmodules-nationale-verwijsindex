@@ -6,14 +6,11 @@ from nvi.config import (
     ConfigApp,
     ConfigAuthorizationHeaders,
     ConfigCryptoServiceApi,
-    ConfigDatabase,
-    ConfigLogging,
     ConfigPagination,
     ConfigTelemetry,
     ConfigUvicorn,
-    LogLevel,
-    read_ini_file,
 )
+from nvi_shared.config import ConfigDatabase, ConfigLogging, LogLevel, read_ini_file
 
 
 def get_test_config() -> Config:
