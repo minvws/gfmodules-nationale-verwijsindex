@@ -1,0 +1,68 @@
+[tool.poetry]
+name = "gfmodules-national-referral-index"
+version = "0.1.0"
+description = ""
+license = "EUPL-1.2"
+authors = ["Ministerie van Volksgezondheid, Welzijn en Sport"]
+repository = "https://github.com/minvws/gfmodules-national-referral-index"
+readme = "README.md"
+packages = [{ include = "app" }]
+include = [{ path = "static" }, { path = "version.json" }]
+exclude = ["app/debug"]
+
+[tool.poetry.dependencies]
+python = "^3.14"
+uvicorn = "0.56.0"
+fastapi = ">=0.136.3,<0.167.0"
+pydantic-settings = "^2.13.0"
+inject = "^5.3.0"
+sqlalchemy = "^2.0.46"
+psycopg = { extras = ["binary", "pool"], version = "^3.3.2" }
+opentelemetry-sdk = "^1.45.1"
+opentelemetry-exporter-otlp-proto-grpc = "^1.45.1"
+requests = "^2.32.5"
+pyopenssl = "^26.0.0"
+gfmodules-python-logging-library = { git = "https://github.com/minvws/gfmodules-python-logging-library", tag = "v0.9.0", extras = ["fastapi"] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0.2"
+pytest-cov = "^7.0.0"
+pytest-mock = "^3.15.0"
+ruff = "0.17.6"
+codespell = "^2.4.1"
+pip-audit = "^2.10.0"
+httpx = ">=0.28.1,<0.30.0"
+mypy = "^2.1.0"
+types-requests = "^2.33.0.20260518"
+
+[tool.poetry.group.debug.dependencies]
+debugpy = "^1.8.20"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+cache-dir = "~/.cache/ruff"
+include = ["pyproject.toml", "app/*.py", "tests/*.py"]
+line-length = 120
+
+[tool.codespell]
+skip = "./app/data.py,./publiccode.yml,./tests,./logs"
+
+[tool.mypy]
+files = "app,tests"
+python_version = "3.14"
+strict = true
+cache_dir = "~/.cache/mypy"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+
+# Since this are our tests, we don't need "-> None" annotations everywhere
+disallow_untyped_defs = false
+
+[tool.pytest.ini_options]
+cache_dir = "~/.cache/pytest"
+testpaths = ["tests"]

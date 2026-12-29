@@ -1,0 +1,61 @@
+[tool.poetry]
+name = "gfmodules-nationale-verwijsindex-crypto-service-api"
+version = "0.1.0"
+description = ""
+license = "EUPL-1.2"
+authors = ["Ministerie van Volksgezondheid, Welzijn en Sport"]
+repository = "https://github.com/minvws/gfmodules-nationale-verwijsindex-crypto-service-api"
+readme = "README.md"
+packages = [{ include = "app" }]
+include = [{ path="version.json" }]
+
+[tool.poetry.dependencies]
+python = "^3.14"
+uvicorn = ">=0.44,<0.55"
+fastapi = ">=0.136.3,<0.166.0"
+pydantic-settings = "^2.13.1"
+inject = "^5.3.0"
+jwcrypto = "^1.5.7"
+opentelemetry-sdk = "^1.45.2"
+opentelemetry-exporter-otlp-proto-grpc = "^1.45.2"
+opentelemetry-instrumentation = "^0.66b2"
+opentelemetry-instrumentation-fastapi = "^0.66b2"
+opentelemetry-instrumentation-requests = "^0.66b2"
+pyoprf = "0.9.4"
+statsd = "^4.0.1"
+requests = "^2.32.5"
+pycryptodome = ">=3.20,<5.0"
+gfmodules-python-logging-library = { git = "https://github.com/minvws/gfmodules-python-logging-library", tag = "v0.8.0", extras = [
+    "fastapi",
+] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^9.0.3"
+pytest-cov = "^7.1.0"
+pytest-mock = "^3.15.0"
+ruff = ">=0.15.10,<0.18.0"
+codespell = "^2.4.2"
+pip-audit = "^2.10.0"
+httpx = "^0.28.1"
+mypy = "^2.1.0"
+types-jwcrypto = "^1.5.7.20260518"
+types-requests = "^2.33.0.20260518"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+cache-dir = "~/.cache/ruff"
+include = ["pyproject.toml", "app/*.py", "tests/*.py"]
+
+[tool.mypy]
+files = "app,tests"
+python_version = "3.14"
+strict = true
+cache_dir = "~/.cache/mypy"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+cache_dir = "~/.cache/pytest"
+testpaths = ["tests"]

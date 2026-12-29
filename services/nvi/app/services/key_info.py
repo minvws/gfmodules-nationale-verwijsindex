@@ -1,0 +1,82 @@
+import logging
+from datetime import UTC, datetime
+
+from app.db.db import Database
+from app.db.models.key_info import KeyInfoEntity
+from app.db.repository.key_info_repository import KeyInfoRepository
+from app.services.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    InvalidKeyInfoError,
+    NotFoundError,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class KeyInfoService:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def get_one(self, label: str) -> KeyInfoEntity:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            key_info = repo.find_one(label)
+
+            if key_info is None:
+                raise NotFoundError
+
+            return key_info
+
+    def get_active_key(self) -> KeyInfoEntity:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            active_key_info = repo.find_active()
+            if len(active_key_info) != 1:
+                logger.debug("Only one active KeyInfo is allowed, check database to fix issue")
+                raise InvalidKeyInfoError()
+
+            return active_key_info[0]
+
+    def get_many(self, mechanism: str | None = None) -> list[KeyInfoEntity]:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            return list(repo.find_many(mechanism))
+
+    def add_one(self, label: str, mechanism: str) -> KeyInfoEntity:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            if repo.exists(label):
+                raise ConflictError()
+
+            new_key_info = repo.add_one(KeyInfoEntity(label=label, mechanism=mechanism))
+
+            return new_key_info
+
+    def delete_one(self, label: str) -> None:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            target = repo.find_one(label=label)
+
+            if target is None:
+                raise NotFoundError()
+
+            if target.has_referrals:
+                raise ForbiddenError("Key label has referrals associated with it")
+
+            target.deleted_at = datetime.now(UTC)
+            session.add(target)
+            session.commit()
+
+
+MOCK_KEY_LABEL = "mock"
+
+
+class KeyInfoServiceMock(KeyInfoService):
+    def get_active_key(self) -> KeyInfoEntity:
+        with self.database.get_db_session() as session:
+            repo = session.get_repository(KeyInfoRepository)
+            stored = repo.find_one(MOCK_KEY_LABEL)
+            if stored is not None:
+                return stored
+            return repo.add_one(KeyInfoEntity(label=MOCK_KEY_LABEL, mechanism=MOCK_KEY_LABEL))

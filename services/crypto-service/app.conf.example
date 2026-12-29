@@ -1,0 +1,98 @@
+[app]
+# Loglevel can be one of: debug, info, warning, error, critical
+loglevel=debug
+# Hashing key-id to use for hashing the pseudonyms
+hashing_key_id=abcdef1234567890
+# Space-separated HSM labels of the private keys an incoming JWE may be encrypted for (JWE "kid")
+allowed_jwe_key_ids=nvi-jwe-key
+# Whether to suppress urllib3 InsecureRequestWarning
+allow_insecure_requests = False
+# Mount development-only /test endpoints. Never enable outside development.
+test_endpoints_enabled = True
+
+[pseudonym]
+# Require a signed pseudonym by default. Set to False only for unsigned legacy JSON.
+signing_expected = True
+# Replace these example values with the trusted PRS settings.
+jwks_url = https://prs.example/.well-known/jwks
+expected_issuer = https://prs.example
+expected_audience = oin:00000099000000001000
+# Optional: CA bundle for this JWKS endpoint (requires HTTPS; default: standard CA validation).
+# verify_ca = secrets/prs-ca.crt
+# Optional: client certificate and private key for this JWKS endpoint (requires HTTPS).
+# cert_path = secrets/prs-client.crt
+# key_path = secrets/prs-client.key
+
+[logging]
+# Syslog server as host:port (UDP), empty logs to stdout only
+syslog_path=syslog:5514
+# Streams sent to syslog: app, siem, public_inspect, debug
+syslog_streams=app,siem,public_inspect
+# Name of this application in every log record
+application_id=nationale-verwijsindex-crypto-service-api
+# Streams printed to stdout: app, siem, debug
+console_streams=debug
+# Include tracebacks in logs
+include_traces=True
+# Log every request
+access_logs=True
+# Log an error when X-GF-Correlation-ID is missing
+correlation_id_expected=False
+# Take the client ip from X-Forwarded-For, only enable behind a trusted proxy
+trust_forwarded_for=False
+
+[hsm_api]
+# If true, use a pass-through mock instead of calling the HSM API
+mock = True
+# Url to the HSM api
+url = http://localhost:8000
+# Module of the HSM
+module = softhsm
+# Label of the slot to use for the HSM api
+slot = SoftHSMLabel
+# verify CA, supports path to file or bool
+verify_ca = secrets/hsm-api-ca.crt
+# Certificate path for the HSM api
+cert_path = secrets/hsm-api.crt
+# Key path for the HSM api
+key_path = secrets/hsm-api.key
+
+[telemetry]
+# Telemetry is enabled or not
+enabled = False
+# Endpoint to GRPC server for telemetry
+endpoint = http://tracing:4317
+# Service name to use
+service_name = nationale verwijsindex crypto service api
+# Tracer name to use
+tracer_name = zmodules.service.nationale-verwijsindex-crypto-service-api
+
+[stats]
+# Statsd is enabled or not
+enabled = False
+# Host for statsd server
+host = 127.0.0.1
+# Port for statsd server
+port = 8125
+# Module name for statsd
+module_name = localisation
+
+[uvicorn]
+# If true, the api docs will be enabled
+swagger_enabled = True
+# Endpoint for swagger api docs
+docs_url = /docs
+# Endpoint for redoc api docs
+redoc_url = /redocs
+# Host for the uvicorn server
+host = 0.0.0.0
+# Port for the uvicorn server
+port = 8577
+# Live reload for uvicorn server
+reload = True
+
+# SSL configuration
+use_ssl = False
+ssl_base_dir = secrets/ssl
+ssl_cert_file = server.cert
+ssl_key_file = server.key

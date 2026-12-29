@@ -1,0 +1,14 @@
+.coverage
+.venv/
+__pycache__/
+app.conf
+coverage.xml
+logs/
+secrets/
+version.json
+*.crt
+*.key
+*.log
+*.pem
+*.priv
+*.pub
