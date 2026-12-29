@@ -2,8 +2,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from app.application import setup_fastapi
-from app.config import ConfigPagination, set_config
+from nvi.application import setup_fastapi
+from nvi.config import ConfigPagination, set_config
 from tests.test_config import get_test_config
 
 

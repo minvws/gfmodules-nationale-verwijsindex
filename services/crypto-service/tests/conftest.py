@@ -7,14 +7,14 @@ import pytest
 from gfmodules.logging import ConfigLogging
 from gfmodules.logging.testing import reset_for_tests
 
-from app import config as config_module
-from app.config import (
+from nvi_crypto import config as config_module
+from nvi_crypto.config import (
     Config,
 )
-from app.logging.events import Log
-from app.services.crypto.crypto_service import CryptoService
-from app.services.http import HttpService
-from app.services.pseudonym_service import PseudonymService
+from nvi_crypto.logging.events import Log
+from nvi_crypto.services.crypto.crypto_service import CryptoService
+from nvi_crypto.services.http import HttpService
+from nvi_crypto.services.pseudonym_service import PseudonymService
 from tests.test_config import get_test_config
 
 config_module._CONFIG = get_test_config()
@@ -26,6 +26,7 @@ def logging_catalogue() -> Generator[None, Any, None]:
         config=ConfigLogging(console_streams=["debug"], access_logs=True),
         loglevel="DEBUG",
         catalogue=Log,
+        logger_root="nvi_crypto",
         strict_fields=True,
     )
     try:

@@ -1,0 +1,2 @@
+[codespell]
+skip = .git,.venv,./publiccode.yml,*/tests,*.lock,*.svg,./logs

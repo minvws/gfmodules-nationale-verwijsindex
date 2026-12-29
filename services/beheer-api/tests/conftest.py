@@ -11,9 +11,9 @@ from gfmodules.logging.testing import reset_for_tests
 from pydantic import SecretStr
 from sqlalchemy import text
 
-from app.application import setup_fastapi
-from app.config import ConfigDatabase, set_config
-from app.container import (
+from nvi_beheer.application import setup_fastapi
+from nvi_beheer.config import ConfigDatabase, set_config
+from nvi_beheer.container import (
     get_client_certificate_service,
     get_client_service,
     get_client_source_service,
@@ -21,32 +21,32 @@ from app.container import (
     get_organization_service,
     get_organization_source_service,
 )
-from app.db.db import Database
-from app.db.models.certificate import CertificateEntity
-from app.db.models.client import ClientEntity
-from app.db.models.organization import OrganizationEntity
-from app.db.models.source import SourceEntity
-from app.db.repository.certificate import CertificateRepository
-from app.db.repository.client import ClientRepository
-from app.db.repository.organization import OrganizationRepository
-from app.db.repository.scope import ScopeRepository
-from app.db.repository.source import SourceRepository
-from app.db.types.external_id_type import StorageFormat, configure_storage_format
-from app.logging.events import Log
-from app.models.certificates import CertificateCreate
-from app.models.client import ClientCreate
-from app.models.external_id import ExternalId, UraExternalId
-from app.models.organization import OrganizationCreate
-from app.models.scopes import AuthorizationScope
-from app.models.source import SourceCreate
-from app.services.certificate.client_certificate import ClientCertificateService
-from app.services.certificate.organization_certificate import OrganizationCertificateService
-from app.services.client import ClientService
-from app.services.organization import OrganizationService
-from app.services.scopes.client_scopes import ClientScopesService
-from app.services.scopes.org_scopes import OrganizationScopesService
-from app.services.source.client_source import ClientSourceService
-from app.services.source.organization_source import OrganizationSourceService
+from nvi_beheer.db.db import Database
+from nvi_beheer.db.models.certificate import CertificateEntity
+from nvi_beheer.db.models.client import ClientEntity
+from nvi_beheer.db.models.organization import OrganizationEntity
+from nvi_beheer.db.models.source import SourceEntity
+from nvi_beheer.db.repository.certificate import CertificateRepository
+from nvi_beheer.db.repository.client import ClientRepository
+from nvi_beheer.db.repository.organization import OrganizationRepository
+from nvi_beheer.db.repository.scope import ScopeRepository
+from nvi_beheer.db.repository.source import SourceRepository
+from nvi_beheer.db.types.external_id_type import StorageFormat, configure_storage_format
+from nvi_beheer.logging.events import Log
+from nvi_beheer.models.certificates import CertificateCreate
+from nvi_beheer.models.client import ClientCreate
+from nvi_beheer.models.external_id import ExternalId, UraExternalId
+from nvi_beheer.models.organization import OrganizationCreate
+from nvi_beheer.models.scopes import AuthorizationScope
+from nvi_beheer.models.source import SourceCreate
+from nvi_beheer.services.certificate.client_certificate import ClientCertificateService
+from nvi_beheer.services.certificate.organization_certificate import OrganizationCertificateService
+from nvi_beheer.services.client import ClientService
+from nvi_beheer.services.organization import OrganizationService
+from nvi_beheer.services.scopes.client_scopes import ClientScopesService
+from nvi_beheer.services.scopes.org_scopes import OrganizationScopesService
+from nvi_beheer.services.source.client_source import ClientSourceService
+from nvi_beheer.services.source.organization_source import OrganizationSourceService
 from tests.test_config import get_test_config
 
 TEST_OIN = ExternalId("oin:00000099000000001000")
@@ -81,6 +81,7 @@ def logging_catalogue() -> Generator[None, Any, None]:
         config=ConfigLogging(console_streams=["debug"], access_logs=True),
         loglevel="DEBUG",
         catalogue=Log,
+        logger_root="nvi_beheer",
         strict_fields=True,
     )
     try:

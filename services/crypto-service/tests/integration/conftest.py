@@ -6,10 +6,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app import application
-from app.config import Config
-from app.services.crypto.crypto_service import CryptoService
-from app.services.pseudonym_service import PseudonymService
+from nvi_crypto import application
+from nvi_crypto.config import Config
+from nvi_crypto.services.crypto.crypto_service import CryptoService
+from nvi_crypto.services.pseudonym_service import PseudonymService
 
 
 @pytest.fixture

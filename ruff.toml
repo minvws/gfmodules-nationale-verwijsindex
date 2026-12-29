@@ -1,0 +1,4 @@
+line-length = 120
+extend-exclude = [".venv"]
+cache-dir = "~/.cache/ruff"
+src = ["libs/*", "services/*"]

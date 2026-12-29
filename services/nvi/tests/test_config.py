@@ -1,7 +1,7 @@
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from app.config import (
+from nvi.config import (
     Config,
     ConfigApp,
     ConfigAuthorizationHeaders,

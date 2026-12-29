@@ -7,29 +7,29 @@ from fastapi import Request
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app.application import setup_fastapi
-from app.auth import get_auth_ctx
-from app.config import ConfigDatabase, set_config
-from app.db.db import Database
-from app.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
-from app.dependencies import (
+from nvi.application import setup_fastapi
+from nvi.auth import get_auth_ctx
+from nvi.config import ConfigDatabase, set_config
+from nvi.db.db import Database
+from nvi.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
+from nvi.dependencies import (
     get_bundle_service,
     get_crypto_service_api_client,
     get_key_info_service,
     get_localization_list_service,
     get_pseudonym_referral_service,
 )
-from app.metrics import UsageMetrics
-from app.models.auth.context import AuthContext, AuthenticationClaims
-from app.models.auth.data import AuthorizationScope
-from app.models.ura import UraNumber
-from app.services.exceptions import PseudonymExchangeError
-from app.services.fhir.bundle import BundleService
-from app.services.fhir.localization_list import LocalizationListService
-from app.services.key_info import KeyInfoService
-from app.services.pseudonym_referral_service import PseudonymReferralService
-from app.services.pseudonym_resolver import PseudonymResolver
-from app.services.referral_service import ReferralService
+from nvi.metrics import UsageMetrics
+from nvi.models.auth.context import AuthContext, AuthenticationClaims
+from nvi.models.auth.data import AuthorizationScope
+from nvi.models.ura import UraNumber
+from nvi.services.exceptions import PseudonymExchangeError
+from nvi.services.fhir.bundle import BundleService
+from nvi.services.fhir.localization_list import LocalizationListService
+from nvi.services.key_info import KeyInfoService
+from nvi.services.pseudonym_referral_service import PseudonymReferralService
+from nvi.services.pseudonym_resolver import PseudonymResolver
+from nvi.services.referral_service import ReferralService
 from tests.conftest import register_organizations
 from tests.test_config import get_test_config
 

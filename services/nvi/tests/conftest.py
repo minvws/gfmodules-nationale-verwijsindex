@@ -10,40 +10,40 @@ from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import DataPointT, InMemoryMetricReader, NumberDataPoint
 from pydantic import SecretStr
 
-from app.config import ConfigDatabase
-from app.db.db import Database
-from app.db.models.key_info import KeyInfoEntity
-from app.db.models.organization import OrganizationEntity
-from app.db.models.referral import ReferralEntity
-from app.db.repository.key_info_repository import KeyInfoRepository
-from app.db.repository.referral_repository import ReferralRepository
-from app.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
-from app.logging.events import Log
-from app.metrics import UsageMetrics
-from app.models.fhir.elements import (
+from nvi.config import ConfigDatabase
+from nvi.db.db import Database
+from nvi.db.models.key_info import KeyInfoEntity
+from nvi.db.models.organization import OrganizationEntity
+from nvi.db.models.referral import ReferralEntity
+from nvi.db.repository.key_info_repository import KeyInfoRepository
+from nvi.db.repository.referral_repository import ReferralRepository
+from nvi.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
+from nvi.logging.events import Log
+from nvi.metrics import UsageMetrics
+from nvi.models.fhir.elements import (
     CodeableConcept,
     Coding,
     Identifier,
     Reference,
 )
-from app.models.fhir.resources.data import (
+from nvi.models.fhir.resources.data import (
     DEVICE_SYSTEM,
     EMPTY_REASON_SYSTEM,
     PSEUDONYM_SYSTEM,
     URA_SYSTEM,
     URA_SYSTEM_EXTENSION,
 )
-from app.models.fhir.resources.localization_list.resource import (
+from nvi.models.fhir.resources.localization_list.resource import (
     LocalizationList,
     ReferenceExtension,
 )
-from app.models.ura import UraNumber
-from app.services.auth.header import AuthHeaderService
-from app.services.http import HttpService
-from app.services.key_info import KeyInfoService
-from app.services.pseudonym_referral_service import PseudonymReferralService
-from app.services.pseudonym_resolver import PseudonymResolver
-from app.services.referral_service import ReferralService
+from nvi.models.ura import UraNumber
+from nvi.services.auth.header import AuthHeaderService
+from nvi.services.http import HttpService
+from nvi.services.key_info import KeyInfoService
+from nvi.services.pseudonym_referral_service import PseudonymReferralService
+from nvi.services.pseudonym_resolver import PseudonymResolver
+from nvi.services.referral_service import ReferralService
 from tests.test_config import get_test_config
 
 # A url-safe base64 token decoding to {"evaluated_output": "JWE", "blind_factor": "BF"},
@@ -98,6 +98,7 @@ def logging_catalogue() -> Generator[None, Any, None]:
         config=ConfigLogging(console_streams=["debug"], access_logs=True),
         loglevel="DEBUG",
         catalogue=Log,
+        logger_root="nvi",
         strict_fields=True,
     )
     try:

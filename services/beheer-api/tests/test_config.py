@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import SecretStr, ValidationError
 
-from app.config import (
+from nvi_beheer.config import (
     Config,
     ConfigApp,
     ConfigDatabase,

@@ -4,10 +4,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from gfmodules.logging.testing import capture_records
 
-from app.container import get_database
-from app.db.db import Database
-from app.logging.events import Log
-from app.routers.health import router
+from nvi_beheer.container import get_database
+from nvi_beheer.db.db import Database
+from nvi_beheer.logging.events import Log
+from nvi_beheer.routers.health import router
 
 DATABASE_DOWN = "Database check failed: connection refused"
 
@@ -19,7 +19,7 @@ def test_health_reports_the_database() -> None:
     app.dependency_overrides[get_database] = lambda: db
     client = TestClient(app)
 
-    with capture_records("app.routers.health") as captured:
+    with capture_records("nvi_beheer.routers.health") as captured:
         db.health_error.return_value = None
         healthy = client.get("/health")
         db.health_error.return_value = DATABASE_DOWN

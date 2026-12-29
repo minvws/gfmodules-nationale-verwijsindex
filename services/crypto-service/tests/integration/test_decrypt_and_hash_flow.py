@@ -20,7 +20,7 @@ def test_process_full_flow(
     ).encode()
     crypto_stub.hash.return_value = hmac_value
     mocker.patch(
-        "app.services.pseudonym_service.pyoprf.unblind", return_value=b"unblinded"
+        "nvi_crypto.services.pseudonym_service.pyoprf.unblind", return_value=b"unblinded"
     )
     crypto_stub.encrypt_aes.return_value = "some-encrypted_data"
     crypto_stub.aes_key_id = "label-1"

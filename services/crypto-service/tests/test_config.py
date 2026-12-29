@@ -1,4 +1,4 @@
-from app.config import (
+from nvi_crypto.config import (
     Config,
     ConfigApp,
     ConfigHsmApi,

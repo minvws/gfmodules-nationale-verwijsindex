@@ -4,12 +4,12 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models.client import ClientCreate
-from app.models.external_id import ExternalId
-from app.models.organization import Organization, OrganizationCreate
-from app.models.scopes import AuthorizationScope
-from app.models.source import SourceCreate
-from app.services.organization import OrganizationService
+from nvi_beheer.models.client import ClientCreate
+from nvi_beheer.models.external_id import ExternalId
+from nvi_beheer.models.organization import Organization, OrganizationCreate
+from nvi_beheer.models.scopes import AuthorizationScope
+from nvi_beheer.models.source import SourceCreate
+from nvi_beheer.services.organization import OrganizationService
 from tests.conftest import (
     SECOND_DOMAIN,
     SECOND_EXTERNAL_ID,

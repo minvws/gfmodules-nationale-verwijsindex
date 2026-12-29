@@ -2,11 +2,11 @@ import pytest
 from fastapi.testclient import TestClient
 from gfmodules.logging.testing import assert_event_emitted, capture_records
 
-from app.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
-from app.logging.events import Log
-from app.models.auth.data import AuthorizationScope
-from app.services.key_info import KeyInfoService
-from app.services.referral_service import ReferralService
+from nvi.debug.crypto_service_api_client_mock import CryptoServiceApiClientMock
+from nvi.logging.events import Log
+from nvi.models.auth.data import AuthorizationScope
+from nvi.services.key_info import KeyInfoService
+from nvi.services.referral_service import ReferralService
 from tests.routers.conftest import (
     TEST_OIN,
     TEST_ORG_NAME,
