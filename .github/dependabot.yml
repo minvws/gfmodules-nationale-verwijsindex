@@ -21,7 +21,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: pip
-    directory: / # Scans pyproject.toml + poetry.lock
+    directories: ["/libs/nvi-shared", "/services/nvi", "/services/crypto-service", "/services/beheer-api"]
     schedule:
       interval: weekly
       day: monday
@@ -44,7 +44,7 @@ updates:
       #   update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
-    directories: ["/", "/docker"]
+    directories: ["/docker"]
     schedule:
       interval: weekly
       day: monday

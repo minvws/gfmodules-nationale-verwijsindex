@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+      - monorepo
+    tags:
+      - v*
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changed services
+    runs-on: ubuntu-24.04
+    outputs:
+      services: ${{ steps.select.outputs.services }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Find changed files
+        id: changed
+        if: github.event_name == 'pull_request'
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          files_yaml: |
+            nvi:
+              - services/nvi/**
+            crypto:
+              - services/crypto-service/**
+            beheer:
+              - services/beheer-api/**
+            shared:
+              - '**'
+              - '!services/**'
+              - '!docs/**'
+              - '!*.md'
+
+      - name: Select services
+        id: select
+        env:
+          ALL: ${{ github.event_name != 'pull_request' || steps.changed.outputs.shared_any_changed == 'true' }}
+          NVI: ${{ steps.changed.outputs.nvi_any_changed }}
+          CRYPTO: ${{ steps.changed.outputs.crypto_any_changed }}
+          BEHEER: ${{ steps.changed.outputs.beheer_any_changed }}
+        run: |
+          jq -nc --arg all "$ALL" --arg nvi "$NVI" --arg crypto "$CRYPTO" --arg beheer "$BEHEER" '
+            [
+              {service: "nvi-shared", image: "", changed: $all},
+              {service: "nvi", image: "gfmodules-nationale-verwijsindex", changed: $nvi},
+              {service: "crypto-service", image: "gfmodules-nationale-verwijsindex-crypto-service-api", changed: $crypto},
+              {service: "beheer-api", image: "gfmodules-nvi-beheer-api", changed: $beheer}
+            ]
+            | map(select($all == "true" or .changed == "true") | del(.changed))
+          ' | sed 's/^/services=/' >> "$GITHUB_OUTPUT"
+
+  service:
+    name: ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.services != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.services) }}
+    uses: ./.github/workflows/service.yaml
+    with:
+      service: ${{ matrix.service }}
+      image: ${{ matrix.image }}
+
+  sonar:
+    name: SonarCloud
+    runs-on: ubuntu-24.04
+    needs: service
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage
+
+      - name: Run SonarQube scan
+        uses: minvws/action-sonarqube@578c1c5695969f45c185293a92905aa1af93f74e # v1.1.8
+        with:
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
