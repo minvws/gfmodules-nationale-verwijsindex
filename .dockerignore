@@ -1,0 +1,17 @@
+*
+!docker/init.sh
+!docker/init-standalone.sh
+!libs/
+!services/
+**/.venv
+**/.*_cache
+**/.coverage
+**/__pycache__
+**/app.conf
+**/coverage.xml
+**/secrets
+**/tests
+**/version.json
+services/beheer-api/tools
+services/nvi/tools/copy-images.sh
+services/nvi/tools/generate_certs.sh

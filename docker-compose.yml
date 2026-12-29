@@ -1,0 +1,101 @@
+x-service: &service
+  volumes:
+    - ./:/repo
+  networks:
+    - gfmodules
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+x-healthcheck: &healthcheck
+  start_period: 1m
+  start_interval: 5s
+  interval: 1m
+  timeout: 10s
+
+services:
+  nvi:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+      args:
+        SERVICE: nvi
+        NEW_UID: ${NEW_UID:-1000}
+        NEW_GID: ${NEW_GID:-1000}
+    ports:
+      - 8501:8501
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8501/health"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  crypto-service:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+      args:
+        SERVICE: crypto-service
+        NEW_UID: ${NEW_UID:-1000}
+        NEW_GID: ${NEW_GID:-1000}
+    ports:
+      - 8577:8577
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8577/health"]
+
+  beheer-api:
+    <<: *service
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: dev
+      args:
+        SERVICE: beheer-api
+        NEW_UID: ${NEW_UID:-1000}
+        NEW_GID: ${NEW_GID:-1000}
+    ports:
+      - 8502:8502
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8502/health"]
+    depends_on:
+      nvi:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --user postgres"]
+      start_period: 30s
+      start_interval: 1s
+    networks:
+      - gfmodules
+    ports:
+      - 5401:5432
+
+  syslog:
+    image: balabit/syslog-ng:latest
+    ports:
+      - 5514:5514/udp
+      - 5515:5515/udp
+      - 5516:5516/udp
+      - 5517:5517/udp
+    networks:
+      - gfmodules
+    volumes:
+      - ./docker/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf
+      - ./logs:/var/log/app
+
+networks:
+  gfmodules:
+    driver: bridge
+    name: gfmodules
