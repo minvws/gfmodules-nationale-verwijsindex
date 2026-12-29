@@ -3,6 +3,7 @@ import logging
 from gfmodules.logging import DefaultEventCatalogue, LogEvent, LoggingStreams
 
 from nvi.logging.context import CLAIM_FIELDS
+from nvi_shared.db import DatabaseEvents
 
 _APP = LoggingStreams.APP
 _SIEM = LoggingStreams.SIEM
@@ -13,7 +14,7 @@ _CALLER = ("represented_organization_identifier", "acting_organization_identifie
 _Base = DefaultEventCatalogue
 
 
-class Log(_Base):
+class Log(DatabaseEvents, _Base):
     context_fields = CLAIM_FIELDS
 
     SYS_APP_STARTED = _Base.SYS_APP_STARTED.replace(  # NVI-SYS-001
@@ -32,20 +33,6 @@ class Log(_Base):
         {_APP: ("component", "status", "error_detail"), _SIEM: ("component", "status")},
     )
 
-    SYS_DB_CONNECTION_FAILED = LogEvent(
-        "100603",
-        logging.ERROR,
-        (_APP, _SIEM),
-        {_APP: ("error_type", "retry_attempt", "backoff_seconds"), _SIEM: ("error_type",)},
-    )
-    SYS_DB_SCHEMA_ERROR = LogEvent(
-        "100605",
-        logging.ERROR,
-        (_APP,),
-        {
-            _APP: ("exception_type", "table", "column", "value_length", "column_limit"),
-        },
-    )
     INVALID_REQUEST = LogEvent(
         "100607",
         logging.WARNING,

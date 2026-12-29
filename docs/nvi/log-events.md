@@ -52,6 +52,7 @@ The request context also holds these, but an event carries them only on the stre
 | `HEALTH_UNHEALTHY` | 100600 | ERROR | `component`, `status`, `error_detail` |
 | `SYS_DB_CONNECTION_FAILED` | 100603 | ERROR | `error_type`, `retry_attempt`, `backoff_seconds` |
 | `SYS_DB_SCHEMA_ERROR` | 100605 | ERROR | `exception_type`, `table`, `column`, `value_length`, `column_limit` |
+| `SYS_DB_OPERATION_FAILED` | 100626 | WARNING | `exception_type`, `table`, `constraint` |
 | `INVALID_REQUEST` | 100607 | WARNING | `represented_organization_identifier`, `acting_organization_identifier`, `acting_organization_name`, `http_status`, `error_reason` |
 | `REGISTERED_REFERRAL` | 900400 | INFO | `represented_organization_identifier`, `acting_organization_identifier`, `acting_organization_name` |
 | `IDEMPOTENT_REGISTRATION` | 900401 | INFO | `represented_organization_identifier`, `acting_organization_identifier`, `acting_organization_name` |

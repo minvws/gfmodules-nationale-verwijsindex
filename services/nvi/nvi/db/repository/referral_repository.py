@@ -4,11 +4,10 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, delete, exists, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from nvi.db.decorator import repository
 from nvi.db.models.organization import OrganizationEntity
 from nvi.db.models.referral import ReferralEntity
 from nvi.db.repository.organization_repository import active_organization_id
-from nvi.db.repository.respository_base import RepositoryBase
+from nvi_shared.db import RepositoryBase, repository
 
 
 def _organization_not_deleted() -> ColumnElement[bool]:

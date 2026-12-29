@@ -67,7 +67,7 @@ def health(
     logger.info("Checking application health")
 
     components = {
-        "database": ok_or_error(db.is_healthy()),
+        "database": ok_or_error(db.health_error() is None),
         "crypto_service_api": ok_or_error(crypto_client.is_healthy()),
     }
     healthy = ok_or_error(all(value == "ok" for value in components.values()))

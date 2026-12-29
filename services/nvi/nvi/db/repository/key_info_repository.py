@@ -5,9 +5,8 @@ from uuid import UUID
 from sqlalchemy import and_, exists, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from nvi.db.decorator import repository
 from nvi.db.models.key_info import KeyInfoEntity
-from nvi.db.repository.respository_base import RepositoryBase
+from nvi_shared.db import RepositoryBase, repository
 
 
 @repository(KeyInfoEntity)

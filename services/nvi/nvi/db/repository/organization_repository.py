@@ -2,9 +2,8 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, ScalarSelect, and_, select
 
-from nvi.db.decorator import repository
 from nvi.db.models.organization import OrganizationEntity
-from nvi.db.repository.respository_base import RepositoryBase
+from nvi_shared.db import RepositoryBase, repository
 
 
 def _active_with(ura_number: str) -> ColumnElement[bool]:
